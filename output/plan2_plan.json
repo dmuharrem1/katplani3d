@@ -1,0 +1,273 @@
+{
+  "kaynak": "data/plan2.webp",
+  "genislik": 874,
+  "yukseklik": 685,
+  "duvar_kalinligi": 8,
+  "egiklik_duzeltme": 0.0,
+  "duvarlar": [
+    {
+      "x": 416,
+      "y": 133,
+      "w": 287,
+      "h": 9,
+      "yon": "yatay"
+    },
+    {
+      "x": 34,
+      "y": 182,
+      "w": 335,
+      "h": 9,
+      "yon": "yatay"
+    },
+    {
+      "x": 34,
+      "y": 366,
+      "w": 335,
+      "h": 6,
+      "yon": "yatay"
+    },
+    {
+      "x": 499,
+      "y": 366,
+      "w": 204,
+      "h": 6,
+      "yon": "yatay"
+    },
+    {
+      "x": 34,
+      "y": 420,
+      "w": 47,
+      "h": 6,
+      "yon": "yatay"
+    },
+    {
+      "x": 310,
+      "y": 441,
+      "w": 69,
+      "h": 6,
+      "yon": "yatay"
+    },
+    {
+      "x": 405,
+      "y": 441,
+      "w": 55,
+      "h": 6,
+      "yon": "yatay"
+    },
+    {
+      "x": 486,
+      "y": 441,
+      "w": 22,
+      "h": 6,
+      "yon": "yatay"
+    },
+    {
+      "x": 34,
+      "y": 512,
+      "w": 47,
+      "h": 6,
+      "yon": "yatay"
+    },
+    {
+      "x": 705,
+      "y": 514,
+      "w": 99,
+      "h": 4,
+      "yon": "yatay"
+    },
+    {
+      "x": 34,
+      "y": 547,
+      "w": 669,
+      "h": 9,
+      "yon": "yatay"
+    },
+    {
+      "x": 359,
+      "y": 134,
+      "w": 9,
+      "h": 186,
+      "yon": "dikey"
+    },
+    {
+      "x": 448,
+      "y": 134,
+      "w": 6,
+      "h": 239,
+      "yon": "dikey"
+    },
+    {
+      "x": 694,
+      "y": 135,
+      "w": 8,
+      "h": 16,
+      "yon": "dikey"
+    },
+    {
+      "x": 33,
+      "y": 183,
+      "w": 9,
+      "h": 56,
+      "yon": "dikey"
+    },
+    {
+      "x": 33,
+      "y": 319,
+      "w": 9,
+      "h": 238,
+      "yon": "dikey"
+    },
+    {
+      "x": 362,
+      "y": 362,
+      "w": 6,
+      "h": 25,
+      "yon": "dikey"
+    },
+    {
+      "x": 694,
+      "y": 362,
+      "w": 8,
+      "h": 19,
+      "yon": "dikey"
+    },
+    {
+      "x": 501,
+      "y": 367,
+      "w": 6,
+      "h": 20,
+      "yon": "dikey"
+    },
+    {
+      "x": 362,
+      "y": 428,
+      "w": 6,
+      "h": 20,
+      "yon": "dikey"
+    },
+    {
+      "x": 501,
+      "y": 428,
+      "w": 6,
+      "h": 129,
+      "yon": "dikey"
+    },
+    {
+      "x": 309,
+      "y": 442,
+      "w": 6,
+      "h": 115,
+      "yon": "dikey"
+    },
+    {
+      "x": 448,
+      "y": 442,
+      "w": 6,
+      "h": 115,
+      "yon": "dikey"
+    },
+    {
+      "x": 694,
+      "y": 541,
+      "w": 8,
+      "h": 16,
+      "yon": "dikey"
+    },
+    {
+      "x": 359,
+      "y": 133,
+      "w": 14,
+      "h": 9,
+      "yon": "diger"
+    },
+    {
+      "x": 74,
+      "y": 426,
+      "w": 6,
+      "h": 7,
+      "yon": "diger"
+    }
+  ],
+  "bosluklar": [
+    {
+      "yon": "yatay",
+      "bas": 373,
+      "son": 416,
+      "merkez": 137.5,
+      "tur": "kapi",
+      "skor": 1.0
+    },
+    {
+      "yon": "yatay",
+      "bas": 379,
+      "son": 405,
+      "merkez": 444.0,
+      "tur": "kapi",
+      "skor": 1.0
+    },
+    {
+      "yon": "yatay",
+      "bas": 460,
+      "son": 486,
+      "merkez": 444.0,
+      "tur": "kapi",
+      "skor": 1.0
+    },
+    {
+      "yon": "dikey",
+      "bas": 239,
+      "son": 319,
+      "merkez": 37.5,
+      "tur": "pencere",
+      "skor": 1.0
+    },
+    {
+      "yon": "dikey",
+      "bas": 320,
+      "son": 362,
+      "merkez": 364.25,
+      "tur": "kapi",
+      "skor": 1.0
+    },
+    {
+      "yon": "dikey",
+      "bas": 387,
+      "son": 428,
+      "merkez": 365.0,
+      "tur": "kapi",
+      "skor": 1.0
+    },
+    {
+      "yon": "dikey",
+      "bas": 387,
+      "son": 428,
+      "merkez": 504.0,
+      "tur": "kapi",
+      "skor": 1.0
+    },
+    {
+      "yon": "dikey",
+      "bas": 151,
+      "son": 324,
+      "merkez": 698.0,
+      "tur": "pencere",
+      "skor": 0.86
+    },
+    {
+      "yon": "dikey",
+      "bas": 324,
+      "son": 355,
+      "merkez": 698.0,
+      "tur": "kapi",
+      "skor": 1.0
+    },
+    {
+      "yon": "dikey",
+      "bas": 381,
+      "son": 541,
+      "merkez": 698.0,
+      "tur": "pencere",
+      "skor": 1.0
+    }
+  ]
+}
