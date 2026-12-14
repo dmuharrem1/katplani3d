@@ -1,0 +1,179 @@
+"""
+Kat Planından 3D — web sunucusu
+
+Görüntü işleme hattını (src/katplani.py) bir web sayfasına bağlar.
+Ekstra kurulum gerektirmez: Python'un kendi http.server modülünü kullanır.
+
+Çalıştırma:
+    python sunucu.py
+Tarayıcıda http://localhost:8000 adresi açılır.
+"""
+import os
+import sys
+import json
+import base64
+import tempfile
+import threading
+import webbrowser
+import traceback
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+from urllib.parse import urlparse, parse_qs, unquote
+
+import cv2
+import numpy as np
+
+KOK = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(KOK, "src"))
+from katplani import analiz_et, goruntuleyici_html          # noqa: E402
+from model3d import obj_yaz                                 # noqa: E402
+
+WEB = os.path.join(KOK, "web")
+DATA = os.path.join(KOK, "data")
+GORSEL_UZANTI = (".png", ".jpg", ".jpeg", ".webp")
+PORT = 8000
+
+
+def veri_uri(goruntu, en=1600, kalite=88):
+    """Görüntüyü küçültüp sayfaya gömülebilir JPEG'e (data URI) çevirir."""
+    if goruntu.ndim == 2:
+        goruntu = cv2.cvtColor(goruntu, cv2.COLOR_GRAY2BGR)
+    if goruntu.shape[1] > en:
+        goruntu = cv2.resize(goruntu, (en, int(goruntu.shape[0] * en / goruntu.shape[1])),
+                             interpolation=cv2.INTER_AREA)
+    ok, bayt = cv2.imencode(".jpg", goruntu, [cv2.IMWRITE_JPEG_QUALITY, kalite])
+    return "data:image/jpeg;base64," + base64.b64encode(bayt).decode()
+
+
+def obj_metni(sahne):
+    with tempfile.NamedTemporaryFile("w+", suffix=".obj", delete=False, encoding="utf-8") as f:
+        yol = f.name
+    obj_yaz(sahne, yol)
+    with open(yol, encoding="utf-8") as f:
+        metin = f.read()
+    os.remove(yol)
+    return metin
+
+
+def gomulu_goruntuleyici(sahne):
+    """Sayfaya gömülecek 3D görüntüleyici: sayfadaki kartlarla tekrar eden
+    başlık ve özet sayılar gizlenir, sadece kontroller kalır."""
+    return goruntuleyici_html(sahne).replace(
+        "</style>", "#panel h1,#panel .alt,#panel .ozet{display:none}#panel{width:250px}</style>", 1)
+
+
+def sayi(q, ad):
+    """Sorgu parametresinden sayı okur; yoksa ya da geçersizse None."""
+    try:
+        return float(q[ad][0]) if ad in q and q[ad][0] != "" else None
+    except ValueError:
+        return None
+
+
+def analiz_yaniti(bayt, ad, q):
+    """Yüklenen görüntüyü işler ve sayfanın ihtiyaç duyduğu her şeyi JSON olarak döndürür."""
+    goruntu = cv2.imdecode(np.frombuffer(bayt, np.uint8), cv2.IMREAD_COLOR)
+    if goruntu is None:
+        raise ValueError("Görüntü okunamadı. PNG, JPG ya da WEBP dosyası yükleyin.")
+    elle_olcek = sayi(q, "olcek")
+    yukseklikler = {k: v for k in ("duvar_y", "kapi_y", "denizlik", "pencere_ust")
+                    if (v := sayi(q, k)) is not None}
+    s = analiz_et(goruntu, elle_olcek, ad, yukseklikler)
+
+    odalar = [{k: o.get(k) for k in ("no", "alan_m2", "alan_px", "en_m", "boy_m", "renk")} for o in s["odalar"]]
+    return {
+        "ad": ad,
+        "boyut": [int(s["orijinal"].shape[1]), int(s["orijinal"].shape[0])],
+        "sureler": {k: round(v * 1000, 1) for k, v in s["sureler"].items()},
+        "kalinlik": s["kalinlik"],
+        "egiklik": round(s["egiklik"], 2),
+        "renkli_plan": s["renkli_plan"],
+        "sayilar": s["sayilar"],
+        "duvar_sayisi": s["duvar_sayisi"],
+        "olcek": s["olcek"],
+        "olcek_kaynak": "elle" if elle_olcek else ("kapi" if s["olcek"] else None),
+        "olcek_kapi_sayisi": s["olcek_kapi_sayisi"],
+        "odalar": odalar,
+        "toplam_alan": round(sum(o["alan_m2"] or 0 for o in odalar), 2),
+        "gorseller": {
+            "orijinal": veri_uri(s["orijinal"]),
+            "ikili": veri_uri(255 - s["ikili"]),
+            "maske": veri_uri(255 - s["maske"]),
+            "vektorler": veri_uri(s["vektorler"]),
+            "odalar": veri_uri(s["oda_gorseli"]),
+        },
+        "goruntuleyici": gomulu_goruntuleyici(s["sahne"]) if s["sahne"] else None,
+        "obj": obj_metni(s["sahne"]) if s["sahne"] else None,
+        "plan": s["plan"],
+    }
+
+
+class Isleyici(BaseHTTPRequestHandler):
+    def log_message(self, bicim, *args):        # terminali sade tut
+        pass
+
+    def gonder(self, kod, govde, tur="application/json; charset=utf-8"):
+        if isinstance(govde, (dict, list)):
+            govde = json.dumps(govde, ensure_ascii=False)
+        if isinstance(govde, str):
+            govde = govde.encode("utf-8")
+        self.send_response(kod)
+        self.send_header("Content-Type", tur)
+        self.send_header("Content-Length", str(len(govde)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(govde)
+
+    def dosya_gonder(self, yol, tur):
+        if not os.path.isfile(yol):
+            return self.gonder(404, {"hata": "Bulunamadı"})
+        with open(yol, "rb") as f:
+            self.gonder(200, f.read(), tur)
+
+    def do_GET(self):
+        yol = urlparse(self.path).path
+        if yol in ("/", "/index.html"):
+            return self.dosya_gonder(os.path.join(WEB, "index.html"), "text/html; charset=utf-8")
+        if yol == "/api/ornekler":
+            liste = sorted(f for f in os.listdir(DATA) if f.lower().endswith(GORSEL_UZANTI)) if os.path.isdir(DATA) else []
+            return self.gonder(200, liste)
+        if yol.startswith("/ornek/"):
+            ad = os.path.basename(unquote(yol[len("/ornek/"):]))   # klasör dışına çıkılmasın
+            uzanti = os.path.splitext(ad)[1].lower()
+            if uzanti not in GORSEL_UZANTI:
+                return self.gonder(404, {"hata": "Bulunamadı"})
+            tur = {".png": "image/png", ".webp": "image/webp"}.get(uzanti, "image/jpeg")
+            return self.dosya_gonder(os.path.join(DATA, ad), tur)
+        self.gonder(404, {"hata": "Bulunamadı"})
+
+    def do_POST(self):
+        u = urlparse(self.path)
+        if u.path != "/api/analiz":
+            return self.gonder(404, {"hata": "Bulunamadı"})
+        try:
+            uzunluk = int(self.headers.get("Content-Length", 0))
+            if uzunluk <= 0 or uzunluk > 40 * 1024 * 1024:
+                return self.gonder(400, {"hata": "Dosya boş ya da çok büyük (en fazla 40 MB)."})
+            bayt = self.rfile.read(uzunluk)
+            ad = unquote(self.headers.get("X-Dosya-Adi", "plan.png"))
+            self.gonder(200, analiz_yaniti(bayt, ad, parse_qs(u.query)))
+        except ValueError as hata:
+            self.gonder(422, {"hata": str(hata)})
+        except Exception:
+            traceback.print_exc()
+            self.gonder(500, {"hata": "Plan işlenirken beklenmeyen bir hata oluştu. Terminaldeki ayrıntıya bakın."})
+
+
+def main():
+    adres = f"http://localhost:{PORT}"
+    sunucu = ThreadingHTTPServer(("127.0.0.1", PORT), Isleyici)
+    print(f"Sunucu çalışıyor: {adres}   (durdurmak için Ctrl+C)")
+    if "--acma" not in sys.argv:
+        threading.Timer(0.8, lambda: webbrowser.open(adres)).start()
+    try:
+        sunucu.serve_forever()
+    except KeyboardInterrupt:
+        print("\nSunucu durduruldu.")
+
+
+if __name__ == "__main__":
+    main()

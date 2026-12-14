@@ -48,7 +48,7 @@ def kutulara_cevir(ikili, yon, min_alan):
 
 def duvar_olmayanlari_ele(kutular, kalinlik, boyut):
     """Duvar olamayacak parçaları atar:
-    - Çok kalın parçalar (dar kenarı tipik duvarın 2,5 katından fazla):
+    - Çok kalın parçalar (dar kenarı tipik duvarın 3 katından fazla):
       renkli planlarda mutfak tezgâhı, koyu dolap, gölge gibi dolu alanlar.
     - Görüntünün kenarına değen parçalar: çerçeve çizgileri, kenar boşlukları."""
     h, w = boyut
@@ -57,9 +57,88 @@ def duvar_olmayanlari_ele(kutular, kalinlik, boyut):
         dar_kenar = min(k["w"], k["h"]) if k["yon"] != "diger" else 0
         kenara_degiyor = (k["x"] <= 1 or k["y"] <= 1 or
                           k["x"] + k["w"] >= w - 1 or k["y"] + k["h"] >= h - 1)
-        if dar_kenar > kalinlik * 2.5 or kenara_degiyor:
+        if dar_kenar > kalinlik * 3 or kenara_degiyor:
             continue
         kalan.append(k)
+    return kalan
+
+
+def ana_yapiyi_sec(kutular, bosluklar, kalinlik, boyut):
+    """Binanın gövdesine bağlı olmayan, havada kalan parçaları atar
+    (balkon korkulukları, mobilya parçaları, gölgeler vb.).
+    Duvar parçaları ve kapı/pencere boşlukları bir tuvale çizilir; boşluklar
+    iki yanındaki duvarları birbirine bağlar. Birbirine değen her şey aynı
+    bileşene düşer. Toplam duvar alanının %3'ünden küçük bileşenler atılır."""
+    if not kutular:
+        return kutular, bosluklar
+    h, w = boyut
+    k = kalinlik
+    pay = max(2, k // 2)
+
+    def dikdortgen(o):
+        if "w" in o:                       # duvar parçası
+            return o["x"], o["y"], o["x"] + o["w"], o["y"] + o["h"]
+        c = int(o["merkez"])               # boşluk
+        if o["yon"] == "yatay":
+            return o["bas"], c - k // 2, o["son"], c + k // 2
+        return c - k // 2, o["bas"], c + k // 2, o["son"]
+
+    tuval = np.zeros((h, w), np.uint8)
+    for o in kutular + bosluklar:
+        x1, y1, x2, y2 = dikdortgen(o)
+        cv2.rectangle(tuval, (x1 - pay, y1 - pay), (x2 + pay, y2 + pay), 255, -1)
+    _, etiket = cv2.connectedComponents(tuval, connectivity=8)
+
+    def bilesen(o):
+        x1, y1, x2, y2 = dikdortgen(o)
+        return etiket[min(h - 1, max(0, (y1 + y2) // 2)), min(w - 1, max(0, (x1 + x2) // 2))]
+
+    alanlar = {}
+    for o in kutular:
+        alanlar[bilesen(o)] = alanlar.get(bilesen(o), 0) + o["w"] * o["h"]
+    toplam = sum(alanlar.values())
+    tut = {e for e, a in alanlar.items() if a >= toplam * 0.03}
+    return [o for o in kutular if bilesen(o) in tut], [o for o in bosluklar if bilesen(o) in tut]
+
+
+def sarkan_parcalari_ele(kutular, bosluklar, kalinlik, boyut):
+    """Hiçbir alanı çevrelemeyen, dışarı sarkan parçaları atar
+    (ör. verandadaki bir saksının ya da mobilyanın kalın kenar çizgisi).
+    Gerçek bir duvarın en az bir tarafı binanın içine bakar. Parçanın iki
+    yanından, duvara dik yönde üçer ışın gönderilir; iki taraftaki ışınların
+    hepsi başka bir duvara çarpmadan görüntü kenarına ulaşıyorsa parça
+    hiçbir şeyi çevrelemiyordur ve silinir."""
+    h, w = boyut
+    k = kalinlik
+    tuval = np.zeros((h, w), np.uint8)
+    for o in kutular:
+        cv2.rectangle(tuval, (o["x"], o["y"]), (o["x"] + o["w"] - 1, o["y"] + o["h"] - 1), 255, -1)
+    for b in bosluklar:                       # kapı/pencere boşlukları da duvar sayılır
+        c = int(b["merkez"])
+        if b["yon"] == "yatay":
+            cv2.rectangle(tuval, (b["bas"], c - k // 2), (b["son"], c + k // 2), 255, -1)
+        else:
+            cv2.rectangle(tuval, (c - k // 2, b["bas"]), (c + k // 2, b["son"]), 255, -1)
+
+    def taraf_acik_mi(o, yatay, yon):
+        """Parçanın bir tarafındaki üç ışın da dışarı çıkıyor mu?"""
+        for f in (0.25, 0.5, 0.75):
+            if yatay:
+                x = int(o["x"] + o["w"] * f)
+                isin = tuval[o["y"] + o["h"] + k:, x] if yon > 0 else tuval[:max(0, o["y"] - k), x]
+            else:
+                y = int(o["y"] + o["h"] * f)
+                isin = tuval[y, o["x"] + o["w"] + k:] if yon > 0 else tuval[y, :max(0, o["x"] - k)]
+            if isin.any():
+                return False
+        return True
+
+    kalan = []
+    for o in kutular:
+        yatay = o["w"] >= o["h"]
+        if taraf_acik_mi(o, yatay, +1) and taraf_acik_mi(o, yatay, -1):
+            continue
+        kalan.append(o)
     return kalan
 
 
@@ -177,6 +256,26 @@ def kapi_skoru(yon, bas, son, c, ince, t):
     return tek, cift
 
 
+def kapi_yonu(yon, bas, son, c, ince, t, cift=False):
+    """Kapının menteşesinin hangi uçta ve kanadın duvarın hangi tarafına açıldığını bulur
+    (en yüksek yay skorunu veren yapılandırma). 3D'de kapı kanadını çizmek için kullanılır.
+    Döndürür: (menteşe ucu "bas"/"son", açılış tarafı +1 aşağı/sağ, -1 yukarı/sol)."""
+    L = son - bas
+    en_iyi, sonuc = -1.0, ("bas", 1)
+    for taraf in (+1, -1):
+        if cift:
+            skor = min(uctan_yay_skoru(yon, "bas", bas, c, taraf, t, L / 2, ince),
+                       uctan_yay_skoru(yon, "son", son, c, taraf, t, L / 2, ince))
+            if skor > en_iyi:
+                en_iyi, sonuc = skor, ("iki", taraf)
+            continue
+        for uc_adi, uc in (("bas", bas), ("son", son)):
+            skor = uctan_yay_skoru(yon, uc_adi, uc, c, taraf, t, L, ince)
+            if skor > en_iyi:
+                en_iyi, sonuc = skor, (uc_adi, taraf)
+    return sonuc
+
+
 def cizgi_profili(b, ince, t):
     """Boşluk boyunca her konumda, duvar şeridinin ne kadarının ince çizgiyle
     dolu olduğunu verir (pencere çizgilerinin nerede olduğunu gösterir)."""
@@ -252,10 +351,13 @@ def bosluk_siniflandir(b, ince, kalinlik, maske):
     # --- 1) Kapı ---
     tek, cift = kapi_skoru(b["yon"], b["bas"], b["son"], c, ince, t)
     if tek >= ESIK_KAPI:
-        return [parca(b["bas"], b["son"], "kapi", tek)]
+        p = parca(b["bas"], b["son"], "kapi", tek)
+        p["mentese"], p["acilis"] = kapi_yonu(b["yon"], b["bas"], b["son"], c, ince, t)
+        return [p]
     if cift >= ESIK_KAPI:
         p = parca(b["bas"], b["son"], "kapi", cift)
         p["cift_kanat"] = True
+        p["mentese"], p["acilis"] = kapi_yonu(b["yon"], b["bas"], b["son"], c, ince, t, cift=True)
         return [p]
 
     # --- 2) Pencere (yalnızca dış duvarlarda) ---
@@ -271,7 +373,9 @@ def bosluk_siniflandir(b, ince, kalinlik, maske):
                 if tek_k >= ESIK_KAPI:
                     if kb - imlec > kalinlik * 2:
                         parcalar.append(parca(imlec, kb, "pencere", serit.max()))
-                    parcalar.append(parca(kb, ks, "kapi", tek_k))
+                    kp = parca(kb, ks, "kapi", tek_k)
+                    kp["mentese"], kp["acilis"] = kapi_yonu(b["yon"], kb, ks, c, ince, t)
+                    parcalar.append(kp)
                     imlec = ks
             if b["son"] - imlec > kalinlik * 2:
                 parcalar.append(parca(imlec, b["son"], "pencere", serit.max()))
@@ -369,6 +473,8 @@ def main():
     for b in bosluklar:
         siniflanmis += bosluk_siniflandir(b, ince, kalinlik, maske)
     bosluklar = siniflanmis
+    kutular, bosluklar = ana_yapiyi_sec(kutular, bosluklar, kalinlik, maske.shape)
+    kutular = sarkan_parcalari_ele(kutular, bosluklar, kalinlik, maske.shape)
 
     sayac = {t: sum(b["tur"] == t for b in bosluklar) for t in RENKLER}
     print(f"Duvar kalınlığı: {kalinlik} px")

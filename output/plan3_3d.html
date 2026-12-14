@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kat Planı 3D</title>
+<meta name="claude:search" content="Kat planı görüntüsünden otomatik üretilmiş 3D ev modeli görüntüleyicisi. Model fareyle döndürülür, üstten bakılır ya da klavyeyle evin içinde yürünür; duvar yüksekliği kaydırıcıyla kesit alınır. Açık renkli zemin, pastel oda zeminleri ve alan etiketleri olan bir mimari maket görünümü.">
+<meta name="color-scheme" content="light">
+<style>
+  :root { --bg:#eef0ec; --panel:rgba(255,255,255,.92); --ink:#1f2421; --soft:#6b736d; --acc:#2f6f5e; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:var(--bg); font-family:system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--ink); overflow:hidden; }
+  #sahne { position:fixed; inset:0; }
+  #panel { position:fixed; top:16px; left:16px; width:270px; background:var(--panel); border-radius:14px;
+           padding:16px 16px 12px; box-shadow:0 6px 24px rgba(0,0,0,.10); backdrop-filter:blur(6px); }
+  h1 { font-size:15px; margin:0 0 2px; letter-spacing:.2px; }
+  .alt { font-size:12px; color:var(--soft); margin-bottom:12px; word-break:break-all; }
+  .ozet { display:grid; grid-template-columns:repeat(2,1fr); gap:6px; margin-bottom:12px; }
+  .ozet div { background:#f4f5f2; border-radius:8px; padding:7px 9px; }
+  .ozet b { display:block; font-size:17px; }
+  .ozet span { font-size:11px; color:var(--soft); }
+  .btns { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; }
+  button { font:inherit; font-size:12.5px; border:1px solid #d6dad5; background:#fff; color:var(--ink);
+           padding:6px 10px; border-radius:8px; cursor:pointer; }
+  button:hover { border-color:var(--acc); }
+  button.aktif { background:var(--acc); border-color:var(--acc); color:#fff; }
+  label { font-size:12px; color:var(--soft); display:block; margin:4px 0; }
+  input[type=range] { width:100%; accent-color:var(--acc); }
+  .renk { display:flex; gap:10px; font-size:11.5px; color:var(--soft); margin-top:8px; flex-wrap:wrap; }
+  .renk i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
+  #ipucu { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); background:rgba(31,36,33,.82); color:#fff;
+           font-size:12.5px; padding:8px 14px; border-radius:20px; pointer-events:none; white-space:nowrap; }
+  #hata { position:fixed; inset:0; display:none; place-items:center; text-align:center; padding:24px; color:var(--soft); }
+</style>
+</head>
+<body>
+<div id="sahne"></div>
+<div id="panel">
+  <h1>Kat Planından 3D Model</h1>
+  <div class="alt" id="ad"></div>
+  <div class="ozet">
+    <div><b id="o-alan">–</b><span>toplam alan</span></div>
+    <div><b id="o-oda">–</b><span>oda</span></div>
+    <div><b id="o-kapi">–</b><span>kapı</span></div>
+    <div><b id="o-pencere">–</b><span>pencere</span></div>
+  </div>
+  <div class="btns">
+    <button id="b-yorunge" class="aktif">Döndür</button>
+    <button id="b-ust">Üstten</button>
+    <button id="b-yuru">İçeride yürü</button>
+  </div>
+  <label>Duvar yüksekliği <span id="y-deger">100%</span></label>
+  <input id="yukseklik" type="range" min="5" max="100" value="100">
+  <label><input id="etiketler" type="checkbox" checked> Oda alanlarını göster</label>
+  <div class="renk">
+    <span><i style="background:#e9e4da"></i>duvar</span>
+    <span><i style="background:#8fc3e8"></i>pencere camı</span>
+  </div>
+</div>
+<div id="ipucu">Sürükle: döndür · Tekerlek: yakınlaş · Sağ tık: kaydır</div>
+<div id="hata">3D görüntüleyici yüklenemedi. İnternet bağlantını kontrol edip sayfayı yenile.</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script>
+  // Python bu satırı plan verisiyle değiştirir
+  window.SAHNE = {"ad": "plan3.jpeg", "boyut": [21.77, 28.12], "kutular": [{"x": 2.933, "z": 0.0, "w": 1.383, "d": 0.183, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 6.1, "z": 0.0, "w": 1.383, "d": 0.183, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 14.3, "z": 0.0, "w": 1.4, "d": 0.183, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 17.467, "z": 0.0, "w": 1.4, "d": 0.2, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 7.3, "z": 0.75, "w": 0.9, "d": 0.183, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 10.033, "z": 0.75, "w": 1.733, "d": 0.167, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 13.6, "z": 0.75, "w": 0.9, "d": 0.167, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 7.05, "z": 1.8, "w": 0.4, "d": 1.05, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 14.35, "z": 1.8, "w": 0.4, "d": 1.05, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 7.3, "z": 5.033, "w": 0.383, "d": 0.117, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 14.117, "z": 5.033, "w": 0.383, "d": 0.117, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 7.3, "z": 5.267, "w": 0.383, "d": 0.133, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 14.117, "z": 5.267, "w": 0.383, "d": 0.133, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 2.983, "z": 5.517, "w": 3.333, "d": 0.15, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 7.217, "z": 5.533, "w": 0.567, "d": 0.117, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 8.683, "z": 5.533, "w": 4.433, "d": 0.183, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 14.017, "z": 5.533, "w": 0.55, "d": 0.117, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 15.467, "z": 5.517, "w": 3.35, "d": 0.133, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 7.467, "z": 7.567, "w": 1.483, "d": 0.15, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 12.85, "z": 7.567, "w": 1.483, "d": 0.15, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 2.583, "z": 7.833, "w": 0.683, "d": 0.133, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 18.533, "z": 7.833, "w": 0.683, "d": 0.133, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 8.817, "z": 8.6, "w": 1.4, "d": 0.117, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 11.583, "z": 8.6, "w": 1.4, "d": 0.117, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 7.467, "z": 9.283, "w": 2.2, "d": 0.15, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 12.133, "z": 9.283, "w": 2.2, "d": 0.15, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 2.567, "z": 10.233, "w": 3.9, "d": 0.4, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 15.317, "z": 10.233, "w": 3.917, "d": 0.4, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 5.55, "z": 10.25, "w": 0.633, "d": 0.117, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 15.617, "z": 10.25, "w": 0.617, "d": 0.117, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 7.467, "z": 11.15, "w": 2.75, "d": 0.283, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 11.583, "z": 11.15, "w": 2.75, "d": 0.283, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 7.45, "z": 13.417, "w": 2.767, "d": 0.283, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 2.583, "z": 13.9, "w": 5.15, "d": 0.317, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 14.05, "z": 13.9, "w": 5.167, "d": 0.317, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 9.317, "z": 14.267, "w": 0.9, "d": 0.133, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 9.317, "z": 14.933, "w": 0.9, "d": 0.117, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 7.467, "z": 16.683, "w": 2.75, "d": 0.283, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 11.583, "z": 16.683, "w": 2.75, "d": 0.283, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 15.317, "z": 17.467, "w": 3.95, "d": 0.417, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 5.55, "z": 17.733, "w": 0.633, "d": 0.133, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 15.617, "z": 17.733, "w": 0.617, "d": 0.133, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 7.467, "z": 18.683, "w": 2.183, "d": 0.15, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 12.133, "z": 18.683, "w": 2.2, "d": 0.15, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 8.817, "z": 19.4, "w": 1.4, "d": 0.133, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 11.583, "z": 19.4, "w": 1.4, "d": 0.133, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 2.583, "z": 20.15, "w": 0.683, "d": 0.133, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 18.533, "z": 20.15, "w": 0.683, "d": 0.133, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 7.467, "z": 20.4, "w": 1.483, "d": 0.15, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 12.85, "z": 20.4, "w": 1.483, "d": 0.15, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 8.683, "z": 22.417, "w": 4.433, "d": 0.167, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 2.983, "z": 22.467, "w": 3.333, "d": 0.133, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 7.217, "z": 22.467, "w": 0.567, "d": 0.117, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 14.017, "z": 22.467, "w": 0.55, "d": 0.117, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 15.467, "z": 22.467, "w": 3.35, "d": 0.133, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 7.3, "z": 22.717, "w": 0.383, "d": 0.117, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 14.117, "z": 22.717, "w": 0.383, "d": 0.117, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 7.3, "z": 22.967, "w": 0.383, "d": 0.117, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 14.117, "z": 22.967, "w": 0.383, "d": 0.117, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 7.05, "z": 25.317, "w": 0.4, "d": 1.0, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 14.35, "z": 25.317, "w": 0.4, "d": 1.017, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 7.3, "z": 27.2, "w": 0.883, "d": 0.167, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 10.033, "z": 27.183, "w": 1.733, "d": 0.183, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 13.6, "z": 27.2, "w": 0.9, "d": 0.167, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 2.933, "z": 27.933, "w": 1.383, "d": 0.183, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 6.1, "z": 27.933, "w": 1.383, "d": 0.183, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 14.3, "z": 27.933, "w": 1.4, "d": 0.183, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 17.467, "z": 27.933, "w": 1.4, "d": 0.183, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 10.75, "z": 0.767, "w": 0.267, "d": 4.967, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 2.917, "z": 1.183, "w": 0.333, "d": 4.483, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 18.517, "z": 1.183, "w": 0.333, "d": 4.483, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 0.0, "z": 3.217, "w": 0.383, "d": 1.45, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 21.367, "z": 3.217, "w": 0.4, "d": 0.75, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 7.55, "z": 5.05, "w": 0.117, "d": 0.617, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 14.1, "z": 5.05, "w": 0.117, "d": 0.617, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 0.0, "z": 6.25, "w": 0.183, "d": 1.5, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 21.583, "z": 6.25, "w": 0.167, "d": 0.933, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 5.783, "z": 6.667, "w": 0.4, "d": 0.967, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 9.817, "z": 6.9, "w": 0.383, "d": 4.55, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 11.567, "z": 6.9, "w": 0.383, "d": 4.567, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 15.6, "z": 6.9, "w": 0.383, "d": 0.733, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 7.45, "z": 7.2, "w": 0.15, "d": 0.617, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 8.783, "z": 7.2, "w": 0.15, "d": 0.983, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 12.833, "z": 7.2, "w": 0.15, "d": 1.0, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 14.167, "z": 7.2, "w": 0.15, "d": 0.617, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 21.583, "z": 7.283, "w": 0.167, "d": 0.467, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 1.267, "z": 7.433, "w": 0.117, "d": 0.35, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 20.367, "z": 7.433, "w": 0.2, "d": 0.35, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 2.567, "z": 7.5, "w": 0.183, "d": 0.883, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 2.867, "z": 7.5, "w": 0.133, "d": 0.483, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 3.117, "z": 7.5, "w": 0.133, "d": 0.483, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 18.517, "z": 7.5, "w": 0.117, "d": 0.483, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 18.767, "z": 7.5, "w": 0.117, "d": 0.483, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 19.017, "z": 7.5, "w": 0.183, "d": 0.9, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 8.8, "z": 8.45, "w": 0.133, "d": 1.0, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 12.833, "z": 8.45, "w": 0.133, "d": 1.0, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 6.033, "z": 8.617, "w": 0.133, "d": 2.033, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 7.45, "z": 8.617, "w": 0.133, "d": 0.9, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 14.183, "z": 8.617, "w": 0.133, "d": 0.9, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 15.6, "z": 8.617, "w": 0.133, "d": 2.033, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 5.533, "z": 10.267, "w": 0.117, "d": 0.383, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 5.783, "z": 10.267, "w": 0.133, "d": 0.383, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 15.85, "z": 10.267, "w": 0.117, "d": 0.383, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 16.1, "z": 10.267, "w": 0.117, "d": 0.383, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 7.433, "z": 11.15, "w": 0.3, "d": 6.567, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 14.033, "z": 11.15, "w": 0.3, "d": 6.567, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 2.567, "z": 12.783, "w": 0.167, "d": 2.583, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 19.017, "z": 12.783, "w": 0.183, "d": 2.6, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 9.917, "z": 12.9, "w": 0.283, "d": 2.317, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 9.3, "z": 13.433, "w": 0.133, "d": 1.633, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 9.817, "z": 16.7, "w": 0.383, "d": 4.25, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 11.567, "z": 16.7, "w": 0.383, "d": 4.533, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 5.533, "z": 17.5, "w": 0.117, "d": 0.383, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 5.783, "z": 17.5, "w": 0.133, "d": 0.383, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 6.033, "z": 17.5, "w": 0.133, "d": 2.033, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 15.6, "z": 17.5, "w": 0.133, "d": 2.033, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 15.85, "z": 17.5, "w": 0.117, "d": 0.383, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 16.1, "z": 17.5, "w": 0.117, "d": 0.383, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 7.45, "z": 18.617, "w": 0.133, "d": 0.917, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 14.183, "z": 18.617, "w": 0.133, "d": 0.917, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 8.8, "z": 18.7, "w": 0.133, "d": 1.0, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 12.833, "z": 18.7, "w": 0.133, "d": 1.0, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 2.567, "z": 19.767, "w": 0.167, "d": 0.867, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 19.017, "z": 19.767, "w": 0.183, "d": 0.883, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 8.783, "z": 19.967, "w": 0.15, "d": 0.983, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 12.833, "z": 19.967, "w": 0.15, "d": 0.983, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 2.867, "z": 20.167, "w": 0.133, "d": 0.467, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 3.117, "z": 20.167, "w": 0.133, "d": 0.467, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 18.517, "z": 20.167, "w": 0.117, "d": 0.483, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 18.767, "z": 20.167, "w": 0.117, "d": 0.483, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 7.45, "z": 20.333, "w": 0.15, "d": 0.617, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 14.167, "z": 20.333, "w": 0.15, "d": 0.617, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 0.0, "z": 20.417, "w": 0.183, "d": 1.483, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 5.783, "z": 20.433, "w": 0.4, "d": 1.05, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 21.583, "z": 20.417, "w": 0.167, "d": 1.483, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 15.6, "z": 20.517, "w": 0.383, "d": 0.967, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 10.75, "z": 22.433, "w": 0.267, "d": 4.95, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 2.917, "z": 22.483, "w": 0.333, "d": 4.483, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 7.55, "z": 22.483, "w": 0.117, "d": 0.617, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 14.1, "z": 22.483, "w": 0.117, "d": 0.617, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 18.5, "z": 22.483, "w": 0.35, "d": 3.867, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 0.0, "z": 23.483, "w": 0.383, "d": 1.45, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 21.367, "z": 23.483, "w": 0.4, "d": 1.45, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 2.917, "z": 0.0, "w": 0.3, "d": 0.267, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 18.617, "z": 0.2, "w": 0.233, "d": 0.067, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 10.0, "z": 5.667, "w": 0.217, "d": 0.133, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 15.567, "z": 5.65, "w": 0.317, "d": 0.083, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 11.55, "z": 5.717, "w": 0.217, "d": 0.083, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 11.75, "z": 9.283, "w": 0.117, "d": 0.15, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 14.3, "z": 17.433, "w": 0.1, "d": 0.267, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 10.0, "z": 22.317, "w": 0.233, "d": 0.15, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 11.567, "z": 22.317, "w": 0.183, "d": 0.1, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 6.017, "z": 22.367, "w": 0.183, "d": 0.1, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 2.917, "z": 27.85, "w": 0.2, "d": 0.267, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 18.65, "z": 27.85, "w": 0.2, "d": 0.083, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 4.317, "z": 0.008, "w": 1.783, "d": 0.167, "alt": 2.1, "ust": 2.7, "tur": "lento"}, {"x": 15.7, "z": 0.013, "w": 1.767, "d": 0.167, "alt": 2.1, "ust": 2.7, "tur": "lento"}, {"x": 8.2, "z": 0.754, "w": 1.833, "d": 0.167, "alt": 0, "ust": 0.9, "tur": "denizlik"}, {"x": 8.2, "z": 0.754, "w": 1.833, "d": 0.167, "alt": 2.1, "ust": 2.7, "tur": "lento"}, {"x": 8.2, "z": 0.754, "w": 1.833, "d": 0.167, "alt": 0.9, "ust": 2.1, "tur": "cam"}, {"x": 11.767, "z": 0.75, "w": 1.833, "d": 0.167, "alt": 0, "ust": 0.9, "tur": "denizlik"}, {"x": 11.767, "z": 0.75, "w": 1.833, "d": 0.167, "alt": 2.1, "ust": 2.7, "tur": "lento"}, {"x": 11.767, "z": 0.75, "w": 1.833, "d": 0.167, "alt": 0.9, "ust": 2.1, "tur": "cam"}, {"x": 6.317, "z": 5.508, "w": 0.9, "d": 0.167, "alt": 2.1, "ust": 2.7, "tur": "lento"}, {"x": 11.767, "z": 5.592, "w": 2.25, "d": 0.167, "alt": 0, "ust": 0.9, "tur": "denizlik"}, {"x": 11.767, "z": 5.592, "w": 2.25, "d": 0.167, "alt": 2.1, "ust": 2.7, "tur": "lento"}, {"x": 11.767, "z": 5.592, "w": 2.25, "d": 0.167, "alt": 0.9, "ust": 2.1, "tur": "cam"}, {"x": 14.567, "z": 5.504, "w": 0.9, "d": 0.167, "alt": 2.1, "ust": 2.7, "tur": "lento"}, {"x": 10.217, "z": 11.208, "w": 1.367, "d": 0.167, "alt": 2.1, "ust": 2.7, "tur": "lento"}, {"x": 6.317, "z": 22.446, "w": 0.9, "d": 0.167, "alt": 2.1, "ust": 2.7, "tur": "lento"}, {"x": 14.567, "z": 22.446, "w": 0.9, "d": 0.167, "alt": 2.1, "ust": 2.7, "tur": "lento"}, {"x": 8.183, "z": 27.196, "w": 1.85, "d": 0.167, "alt": 0, "ust": 0.9, "tur": "denizlik"}, {"x": 8.183, "z": 27.196, "w": 1.85, "d": 0.167, "alt": 2.1, "ust": 2.7, "tur": "lento"}, {"x": 8.183, "z": 27.196, "w": 1.85, "d": 0.167, "alt": 0.9, "ust": 2.1, "tur": "cam"}, {"x": 11.767, "z": 27.196, "w": 1.833, "d": 0.167, "alt": 0, "ust": 0.9, "tur": "denizlik"}, {"x": 11.767, "z": 27.196, "w": 1.833, "d": 0.167, "alt": 2.1, "ust": 2.7, "tur": "lento"}, {"x": 11.767, "z": 27.196, "w": 1.833, "d": 0.167, "alt": 0.9, "ust": 2.1, "tur": "cam"}, {"x": 4.317, "z": 27.942, "w": 1.783, "d": 0.167, "alt": 2.1, "ust": 2.7, "tur": "lento"}, {"x": 15.7, "z": 27.942, "w": 1.767, "d": 0.167, "alt": 2.1, "ust": 2.7, "tur": "lento"}, {"x": 2.992, "z": 0.267, "w": 0.167, "d": 0.917, "alt": 2.1, "ust": 2.7, "tur": "lento"}, {"x": 2.967, "z": 26.967, "w": 0.167, "d": 0.883, "alt": 2.1, "ust": 2.7, "tur": "lento"}, {"x": 7.438, "z": 7.817, "w": 0.167, "d": 0.8, "alt": 2.1, "ust": 2.7, "tur": "lento"}, {"x": 14.162, "z": 7.817, "w": 0.167, "d": 0.8, "alt": 2.1, "ust": 2.7, "tur": "lento"}, {"x": 18.625, "z": 0.267, "w": 0.167, "d": 0.917, "alt": 2.1, "ust": 2.7, "tur": "lento"}, {"x": 18.671, "z": 5.667, "w": 0.167, "d": 1.833, "alt": 2.1, "ust": 2.7, "tur": "lento"}, {"x": 18.667, "z": 20.65, "w": 0.167, "d": 1.833, "alt": 2.1, "ust": 2.7, "tur": "lento"}, {"x": 18.629, "z": 26.35, "w": 0.167, "d": 1.5, "alt": 2.1, "ust": 2.7, "tur": "lento"}, {"x": 19.025, "z": 8.4, "w": 0.167, "d": 4.383, "alt": 0, "ust": 0.9, "tur": "denizlik"}, {"x": 19.025, "z": 8.4, "w": 0.167, "d": 4.383, "alt": 2.1, "ust": 2.7, "tur": "lento"}, {"x": 19.025, "z": 8.4, "w": 0.167, "d": 4.383, "alt": 0.9, "ust": 2.1, "tur": "cam"}, {"x": 19.025, "z": 15.383, "w": 0.167, "d": 4.383, "alt": 0, "ust": 0.9, "tur": "denizlik"}, {"x": 19.025, "z": 15.383, "w": 0.167, "d": 4.383, "alt": 2.1, "ust": 2.7, "tur": "lento"}, {"x": 19.025, "z": 15.383, "w": 0.167, "d": 4.383, "alt": 0.9, "ust": 2.1, "tur": "cam"}], "zeminler": [{"no": 1, "alan": 38.58, "noktalar": [[10.167, 5.85], [10.233, 11.2], [11.567, 11.2], [11.583, 6.9], [11.967, 6.917], [11.967, 8.6], [12.817, 8.6], [12.85, 7.2], [13.0, 7.217], [13.0, 7.567], [14.167, 7.567], [14.167, 7.217], [14.317, 7.2], [14.333, 9.517], [11.967, 9.467], [11.967, 11.15], [14.35, 11.167], [14.35, 13.9], [19.017, 13.9], [19.017, 10.65], [15.317, 10.633], [15.317, 10.25], [15.6, 10.233], [15.667, 5.75], [14.233, 5.667], [14.033, 5.783]], "merkez": [14.381, 9.888]}, {"no": 2, "alan": 13.74, "noktalar": [[15.9, 5.667], [15.867, 6.9], [16.0, 6.917], [16.0, 7.633], [15.833, 7.65], [15.75, 10.233], [19.017, 10.233], [19.017, 8.0], [18.517, 7.983], [18.517, 7.517], [18.667, 7.5], [18.667, 5.683]], "merkez": [17.337, 8.044]}, {"no": 3, "alan": 1.86, "noktalar": [[7.633, 7.733], [7.6, 9.283], [8.8, 9.283], [8.783, 7.733]], "merkez": [8.204, 8.517]}, {"no": 4, "alan": 1.85, "noktalar": [[13.0, 7.733], [12.983, 9.283], [14.183, 9.283], [14.15, 7.733]], "merkez": [13.58, 8.517]}, {"no": 5, "alan": 0.5, "noktalar": [[8.95, 8.733], [8.95, 9.283], [9.817, 9.283], [9.817, 8.733]], "merkez": [9.383, 9.008]}, {"no": 6, "alan": 0.5, "noktalar": [[11.967, 8.733], [11.967, 9.267], [12.833, 9.283], [12.833, 8.733]], "merkez": [12.402, 9.006]}, {"no": 7, "alan": 4.18, "noktalar": [[7.75, 16.983], [7.667, 18.683], [9.65, 18.683], [9.65, 18.85], [8.95, 18.85], [8.95, 19.4], [9.817, 19.4], [9.817, 16.983]], "merkez": [8.84, 18.001]}, {"no": 8, "alan": 4.2, "noktalar": [[11.967, 16.983], [11.967, 19.4], [12.833, 19.4], [12.833, 18.85], [12.15, 18.85], [12.15, 18.683], [14.133, 18.683], [14.033, 16.983]], "merkez": [12.947, 18.002]}, {"no": 9, "alan": 1.86, "noktalar": [[7.6, 18.85], [7.633, 20.4], [8.783, 20.4], [8.8, 18.85]], "merkez": [8.204, 19.616]}, {"no": 10, "alan": 1.86, "noktalar": [[12.983, 18.85], [13.0, 20.4], [14.15, 20.4], [14.183, 18.85]], "merkez": [13.58, 19.616]}], "ozet": {"oda": 10, "kapi": 17, "pencere": 7, "toplam_alan": 69.1}};
+</script>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+const S = window.SAHNE;
+const [GEN, DER] = S.boyut;
+const MERKEZ = new THREE.Vector3(GEN / 2, 0, DER / 2);
+
+// --- Panel bilgileri ---
+document.getElementById("ad").textContent = S.ad;
+document.getElementById("o-alan").textContent = S.ozet.toplam_alan ? S.ozet.toplam_alan + " m²" : "–";
+document.getElementById("o-oda").textContent = S.ozet.oda;
+document.getElementById("o-kapi").textContent = S.ozet.kapi;
+document.getElementById("o-pencere").textContent = S.ozet.pencere;
+
+// --- Sahne, kamera, ışık ---
+const kap = document.getElementById("sahne");
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+kap.appendChild(renderer.domElement);
+
+const sahne = new THREE.Scene();
+sahne.background = new THREE.Color(0xeef0ec);
+const kamera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.05, 500);
+const boyut = Math.max(GEN, DER);
+kamera.position.set(MERKEZ.x - boyut * 0.55, boyut * 0.9, MERKEZ.z + boyut * 1.0);
+
+sahne.add(new THREE.HemisphereLight(0xffffff, 0xb8b0a0, 1.6));
+const gunes = new THREE.DirectionalLight(0xffffff, 1.6);
+gunes.position.set(MERKEZ.x + boyut * 0.6, boyut * 1.4, MERKEZ.z + boyut * 0.4);
+gunes.target.position.copy(MERKEZ);
+gunes.castShadow = true;
+gunes.shadow.mapSize.set(2048, 2048);
+const g = boyut * 0.9;
+Object.assign(gunes.shadow.camera, { left: -g, right: g, top: g, bottom: -g, near: 0.5, far: boyut * 4 });
+sahne.add(gunes, gunes.target);
+
+// Dış zemin
+const dis = new THREE.Mesh(new THREE.PlaneGeometry(boyut * 6, boyut * 6),
+  new THREE.MeshStandardMaterial({ color: 0xdfe3dc, roughness: 1 }));
+dis.rotation.x = -Math.PI / 2; dis.position.set(MERKEZ.x, -0.02, MERKEZ.z); dis.receiveShadow = true;
+sahne.add(dis);
+
+// --- Duvarlar, lentolar, denizlikler, camlar ---
+const malzeme = {
+  duvar:    new THREE.MeshStandardMaterial({ color: 0xe9e4da, roughness: 0.9 }),
+  lento:    new THREE.MeshStandardMaterial({ color: 0xe9e4da, roughness: 0.9 }),
+  denizlik: new THREE.MeshStandardMaterial({ color: 0xe9e4da, roughness: 0.9 }),
+  cam:      new THREE.MeshStandardMaterial({ color: 0x8fc3e8, transparent: true, opacity: 0.35, roughness: 0.1 }),
+};
+const kutuGeo = new THREE.BoxGeometry(1, 1, 1);
+const duvarGrubu = new THREE.Group();
+const engeller = [];   // yürürken çarpılacak kutular (XZ düzleminde)
+for (const k of S.kutular) {
+  const h = k.ust - k.alt;
+  const mesh = new THREE.Mesh(kutuGeo, malzeme[k.tur]);
+  mesh.scale.set(k.w, h, k.d);
+  mesh.position.set(k.x + k.w / 2, k.alt + h / 2, k.z + k.d / 2);
+  mesh.userData = { alt: k.alt, ust: k.ust };
+  if (k.tur !== "cam") { mesh.castShadow = true; mesh.receiveShadow = true; }
+  duvarGrubu.add(mesh);
+  if (k.alt < 1.0) engeller.push(k);   // duvar, denizlik, cam: geçilmez; lento: geçilir
+}
+sahne.add(duvarGrubu);
+
+// --- Oda zeminleri ve alan etiketleri ---
+const paleti = [0xd9c7a7, 0xc9d6c2, 0xd8c8c0, 0xc4cfd8, 0xdcd3b8, 0xcfc4d6, 0xc2d4cf, 0xe0cdb5];
+const etiketGrubu = new THREE.Group();
+function etiketYap(metin) {
+  const c = document.createElement("canvas"); c.width = 256; c.height = 96;
+  const x = c.getContext("2d");
+  x.fillStyle = "rgba(255,255,255,.92)"; x.beginPath(); x.roundRect(8, 16, 240, 64, 32); x.fill();
+  x.fillStyle = "#1f2421"; x.font = "600 34px system-ui, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle";
+  x.fillText(metin, 128, 49);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
+  sp.scale.set(boyut * 0.09, boyut * 0.034, 1); sp.renderOrder = 10;
+  return sp;
+}
+S.zeminler.forEach((z, i) => {
+  const sekil = new THREE.Shape(z.noktalar.map(([x, y]) => new THREE.Vector2(x, -y)));
+  const geo = new THREE.ShapeGeometry(sekil); geo.rotateX(-Math.PI / 2);
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: paleti[i % paleti.length], roughness: 0.8 }));
+  mesh.position.y = 0.005; mesh.receiveShadow = true;
+  sahne.add(mesh);
+  if (z.alan) {
+    const e = etiketYap(z.alan.toFixed(1) + " m²");
+    e.position.set(z.merkez[0], 3.4, z.merkez[1]);
+    etiketGrubu.add(e);
+  }
+});
+sahne.add(etiketGrubu);
+
+// --- Kontroller ---
+const yorunge = new OrbitControls(kamera, renderer.domElement);
+yorunge.target.copy(MERKEZ); yorunge.enableDamping = true;
+yorunge.maxPolarAngle = Math.PI / 2 - 0.05;
+yorunge.update();
+
+let mod = "yorunge";
+const ipucu = document.getElementById("ipucu");
+const btn = { yorunge: b("b-yorunge"), ust: b("b-ust"), yuru: b("b-yuru") };
+function b(id) { return document.getElementById(id); }
+function modSec(m) {
+  mod = m;
+  Object.entries(btn).forEach(([k, el]) => el.classList.toggle("aktif", k === m));
+  yorunge.enabled = m !== "yuru";
+  if (m === "ust") {
+    kamera.position.set(MERKEZ.x, boyut * 1.5, MERKEZ.z + 0.001);
+    yorunge.target.copy(MERKEZ); yorunge.update();
+    ipucu.textContent = "Üstten görünüm · Sürükle: döndür · Tekerlek: yakınlaş";
+  } else if (m === "yorunge") {
+    kamera.position.set(MERKEZ.x - boyut * 0.55, boyut * 0.9, MERKEZ.z + boyut * 1.0);
+    yorunge.target.copy(MERKEZ); yorunge.update();
+    ipucu.textContent = "Sürükle: döndür · Tekerlek: yakınlaş · Sağ tık: kaydır";
+  } else {
+    // En büyük odanın ortasından başla
+    const en = [...S.zeminler].sort((a, c) => (c.alan || 0) - (a.alan || 0))[0];
+    const [sx, sz] = en ? en.merkez : [MERKEZ.x, MERKEZ.z];
+    kamera.position.set(sx, 1.6, sz); yaw = 0; pitch = 0;
+    ipucu.textContent = "W A S D / ok tuşları: yürü · Sürükle: etrafa bak";
+  }
+}
+btn.yorunge.onclick = () => modSec("yorunge");
+btn.ust.onclick = () => modSec("ust");
+btn.yuru.onclick = () => modSec("yuru");
+
+// Yürüme modu: sürükleyerek bakma + klavye
+let yaw = 0, pitch = 0, surukle = null;
+const tus = {};
+addEventListener("keydown", e => { tus[e.code] = true; });
+addEventListener("keyup", e => { tus[e.code] = false; });
+renderer.domElement.addEventListener("pointerdown", e => { if (mod === "yuru") surukle = [e.clientX, e.clientY]; });
+addEventListener("pointerup", () => { surukle = null; });
+addEventListener("pointermove", e => {
+  if (mod !== "yuru" || !surukle) return;
+  yaw -= (e.clientX - surukle[0]) * 0.004;
+  pitch = Math.max(-1.2, Math.min(1.2, pitch - (e.clientY - surukle[1]) * 0.004));
+  surukle = [e.clientX, e.clientY];
+});
+const YARICAP = 0.22;
+function carpiyor(x, z) {
+  for (const k of engeller)
+    if (x > k.x - YARICAP && x < k.x + k.w + YARICAP && z > k.z - YARICAP && z < k.z + k.d + YARICAP) return true;
+  return false;
+}
+function yuru(dt) {
+  kamera.rotation.set(pitch, yaw, 0, "YXZ");
+  const ileri = (tus.KeyW || tus.ArrowUp ? 1 : 0) - (tus.KeyS || tus.ArrowDown ? 1 : 0);
+  const yan = (tus.KeyD || tus.ArrowRight ? 1 : 0) - (tus.KeyA || tus.ArrowLeft ? 1 : 0);
+  if (!ileri && !yan) return;
+  const hiz = 2.2 * dt;
+  const dx = (-Math.sin(yaw) * ileri + Math.cos(yaw) * yan) * hiz;
+  const dz = (-Math.cos(yaw) * ileri - Math.sin(yaw) * yan) * hiz;
+  const p = kamera.position;
+  if (!carpiyor(p.x + dx, p.z)) p.x += dx;   // eksen eksen dene: duvar boyunca kayabilsin
+  if (!carpiyor(p.x, p.z + dz)) p.z += dz;
+}
+
+// Duvar yüksekliği kaydırıcısı (kesit görünümü)
+const yk = document.getElementById("yukseklik");
+yk.oninput = () => {
+  const o = yk.value / 100;
+  document.getElementById("y-deger").textContent = yk.value + "%";
+  duvarGrubu.children.forEach(m => {
+    const alt = m.userData.alt * o, ust = m.userData.ust * o;
+    m.scale.y = Math.max(0.001, ust - alt); m.position.y = (alt + ust) / 2;
+  });
+};
+document.getElementById("etiketler").onchange = e => { etiketGrubu.visible = e.target.checked; };
+
+addEventListener("resize", () => {
+  kamera.aspect = innerWidth / innerHeight; kamera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+const saat = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(saat.getDelta(), 0.05);
+  if (mod === "yuru") yuru(dt); else yorunge.update();
+  renderer.render(sahne, kamera);
+});
+window.__hazir = true;
+</script>
+<script>
+  setTimeout(() => { if (!window.__hazir) document.getElementById("hata").style.display = "grid"; }, 8000);
+</script>
+</body>
+</html>

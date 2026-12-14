@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kat Planı 3D</title>
+<meta name="claude:search" content="Kat planı görüntüsünden otomatik üretilmiş 3D ev modeli görüntüleyicisi. Model fareyle döndürülür, üstten bakılır ya da klavyeyle evin içinde yürünür; duvar yüksekliği kaydırıcıyla kesit alınır. Açık renkli zemin, pastel oda zeminleri ve alan etiketleri olan bir mimari maket görünümü.">
+<meta name="color-scheme" content="light">
+<style>
+  :root { --bg:#eef0ec; --panel:rgba(255,255,255,.92); --ink:#1f2421; --soft:#6b736d; --acc:#2f6f5e; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:var(--bg); font-family:system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--ink); overflow:hidden; }
+  #sahne { position:fixed; inset:0; }
+  #panel { position:fixed; top:16px; left:16px; width:270px; background:var(--panel); border-radius:14px;
+           padding:16px 16px 12px; box-shadow:0 6px 24px rgba(0,0,0,.10); backdrop-filter:blur(6px); }
+  h1 { font-size:15px; margin:0 0 2px; letter-spacing:.2px; }
+  .alt { font-size:12px; color:var(--soft); margin-bottom:12px; word-break:break-all; }
+  .ozet { display:grid; grid-template-columns:repeat(2,1fr); gap:6px; margin-bottom:12px; }
+  .ozet div { background:#f4f5f2; border-radius:8px; padding:7px 9px; }
+  .ozet b { display:block; font-size:17px; }
+  .ozet span { font-size:11px; color:var(--soft); }
+  .btns { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; }
+  button { font:inherit; font-size:12.5px; border:1px solid #d6dad5; background:#fff; color:var(--ink);
+           padding:6px 10px; border-radius:8px; cursor:pointer; }
+  button:hover { border-color:var(--acc); }
+  button.aktif { background:var(--acc); border-color:var(--acc); color:#fff; }
+  label { font-size:12px; color:var(--soft); display:block; margin:4px 0; }
+  input[type=range] { width:100%; accent-color:var(--acc); }
+  .renk { display:flex; gap:10px; font-size:11.5px; color:var(--soft); margin-top:8px; flex-wrap:wrap; }
+  .renk i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
+  #ipucu { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); background:rgba(31,36,33,.82); color:#fff;
+           font-size:12.5px; padding:8px 14px; border-radius:20px; pointer-events:none; white-space:nowrap; }
+  #hata { position:fixed; inset:0; display:none; place-items:center; text-align:center; padding:24px; color:var(--soft); }
+</style>
+</head>
+<body>
+<div id="sahne"></div>
+<div id="panel">
+  <h1>Kat Planından 3D Model</h1>
+  <div class="alt" id="ad"></div>
+  <div class="ozet">
+    <div><b id="o-alan">–</b><span>toplam alan</span></div>
+    <div><b id="o-oda">–</b><span>oda</span></div>
+    <div><b id="o-kapi">–</b><span>kapı</span></div>
+    <div><b id="o-pencere">–</b><span>pencere</span></div>
+  </div>
+  <div class="btns">
+    <button id="b-yorunge" class="aktif">Döndür</button>
+    <button id="b-ust">Üstten</button>
+    <button id="b-yuru">İçeride yürü</button>
+  </div>
+  <label>Duvar yüksekliği <span id="y-deger">100%</span></label>
+  <input id="yukseklik" type="range" min="5" max="100" value="100">
+  <label><input id="etiketler" type="checkbox" checked> Oda alanlarını göster</label>
+  <div class="renk">
+    <span><i style="background:#e9e4da"></i>duvar</span>
+    <span><i style="background:#8fc3e8"></i>pencere camı</span>
+  </div>
+</div>
+<div id="ipucu">Sürükle: döndür · Tekerlek: yakınlaş · Sağ tık: kaydır</div>
+<div id="hata">3D görüntüleyici yüklenemedi. İnternet bağlantını kontrol edip sayfayı yenile.</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script>
+  // Python bu satırı plan verisiyle değiştirir
+  window.SAHNE = {"ad": "plan2.webp", "boyut": [14.6, 8.03], "kutular": [{"x": 7.254, "z": 0.0, "w": 5.436, "d": 0.17, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 0.019, "z": 0.928, "w": 6.345, "d": 0.17, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 0.019, "z": 4.413, "w": 6.345, "d": 0.114, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 8.826, "z": 4.413, "w": 3.864, "d": 0.114, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 0.019, "z": 5.436, "w": 0.89, "d": 0.114, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 5.246, "z": 5.833, "w": 1.307, "d": 0.114, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 7.045, "z": 5.833, "w": 1.042, "d": 0.114, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 8.58, "z": 5.833, "w": 0.417, "d": 0.114, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 0.019, "z": 7.178, "w": 0.89, "d": 0.114, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 12.727, "z": 7.216, "w": 1.875, "d": 0.076, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 0.019, "z": 7.841, "w": 12.67, "d": 0.17, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 6.174, "z": 0.019, "w": 0.17, "d": 3.523, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 7.86, "z": 0.019, "w": 0.114, "d": 4.527, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 12.519, "z": 0.038, "w": 0.152, "d": 0.303, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 0.0, "z": 0.947, "w": 0.17, "d": 1.061, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 0.0, "z": 3.523, "w": 0.17, "d": 4.508, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 6.231, "z": 4.337, "w": 0.114, "d": 0.473, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 12.519, "z": 4.337, "w": 0.152, "d": 0.36, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 8.864, "z": 4.432, "w": 0.114, "d": 0.379, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 6.231, "z": 5.587, "w": 0.114, "d": 0.379, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 8.864, "z": 5.587, "w": 0.114, "d": 2.443, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 5.227, "z": 5.852, "w": 0.114, "d": 2.178, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 7.86, "z": 5.852, "w": 0.114, "d": 2.178, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 12.519, "z": 7.727, "w": 0.152, "d": 0.303, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 6.174, "z": 0.0, "w": 0.265, "d": 0.17, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 0.777, "z": 5.549, "w": 0.114, "d": 0.133, "alt": 0, "ust": 2.7, "tur": "duvar"}, {"x": 6.439, "z": 0.009, "w": 0.814, "d": 0.152, "alt": 2.1, "ust": 2.7, "tur": "lento"}, {"x": 6.553, "z": 5.814, "w": 0.492, "d": 0.152, "alt": 2.1, "ust": 2.7, "tur": "lento"}, {"x": 8.087, "z": 5.814, "w": 0.492, "d": 0.152, "alt": 2.1, "ust": 2.7, "tur": "lento"}, {"x": 0.009, "z": 2.008, "w": 0.152, "d": 1.515, "alt": 0, "ust": 0.9, "tur": "denizlik"}, {"x": 0.009, "z": 2.008, "w": 0.152, "d": 1.515, "alt": 2.1, "ust": 2.7, "tur": "lento"}, {"x": 0.009, "z": 2.008, "w": 0.152, "d": 1.515, "alt": 0.9, "ust": 2.1, "tur": "cam"}, {"x": 6.198, "z": 3.542, "w": 0.152, "d": 0.795, "alt": 2.1, "ust": 2.7, "tur": "lento"}, {"x": 6.212, "z": 4.811, "w": 0.152, "d": 0.777, "alt": 2.1, "ust": 2.7, "tur": "lento"}, {"x": 8.845, "z": 4.811, "w": 0.152, "d": 0.777, "alt": 2.1, "ust": 2.7, "tur": "lento"}, {"x": 12.519, "z": 0.341, "w": 0.152, "d": 3.277, "alt": 0, "ust": 0.9, "tur": "denizlik"}, {"x": 12.519, "z": 0.341, "w": 0.152, "d": 3.277, "alt": 2.1, "ust": 2.7, "tur": "lento"}, {"x": 12.519, "z": 0.341, "w": 0.152, "d": 3.277, "alt": 0.9, "ust": 2.1, "tur": "cam"}, {"x": 12.519, "z": 3.617, "w": 0.152, "d": 0.587, "alt": 2.1, "ust": 2.7, "tur": "lento"}, {"x": 12.519, "z": 4.697, "w": 0.152, "d": 3.03, "alt": 0, "ust": 0.9, "tur": "denizlik"}, {"x": 12.519, "z": 4.697, "w": 0.152, "d": 3.03, "alt": 2.1, "ust": 2.7, "tur": "lento"}, {"x": 12.519, "z": 4.697, "w": 0.152, "d": 3.03, "alt": 0.9, "ust": 2.1, "tur": "cam"}], "zeminler": [{"no": 1, "alan": 29.18, "noktalar": [[6.364, 0.189], [6.364, 5.833], [8.864, 5.833], [8.845, 4.413], [12.519, 4.413], [12.519, 0.189], [7.992, 0.189], [7.973, 4.564], [7.86, 4.545], [7.86, 0.189]], "merkez": [9.25, 2.639]}, {"no": 2, "alan": 19.92, "noktalar": [[0.189, 1.117], [0.189, 4.413], [6.193, 4.413], [6.174, 1.117]], "merkez": [3.184, 2.766]}, {"no": 3, "alan": 17.87, "noktalar": [[0.189, 7.841], [5.227, 7.841], [5.227, 5.871], [6.231, 5.833], [6.231, 4.545], [0.189, 4.545], [0.189, 5.436], [0.928, 5.455], [0.89, 5.701], [0.777, 5.568], [0.189, 5.568], [0.189, 7.178], [0.928, 7.197], [0.909, 7.311], [0.189, 7.311]], "merkez": [2.95, 6.119]}, {"no": 4, "alan": 11.71, "noktalar": [[8.996, 4.545], [8.996, 7.841], [12.519, 7.841], [12.519, 4.545]], "merkez": [10.762, 6.196]}, {"no": 5, "alan": 4.75, "noktalar": [[5.36, 5.966], [5.36, 7.841], [7.86, 7.841], [7.86, 5.966]], "merkez": [6.609, 6.908]}, {"no": 6, "alan": 1.66, "noktalar": [[8.864, 5.966], [7.992, 6.004], [7.992, 7.841], [8.864, 7.841]], "merkez": [8.43, 6.917]}], "ozet": {"oda": 6, "kapi": 7, "pencere": 3, "toplam_alan": 85.1}};
+</script>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+const S = window.SAHNE;
+const [GEN, DER] = S.boyut;
+const MERKEZ = new THREE.Vector3(GEN / 2, 0, DER / 2);
+
+// --- Panel bilgileri ---
+document.getElementById("ad").textContent = S.ad;
+document.getElementById("o-alan").textContent = S.ozet.toplam_alan ? S.ozet.toplam_alan + " m²" : "–";
+document.getElementById("o-oda").textContent = S.ozet.oda;
+document.getElementById("o-kapi").textContent = S.ozet.kapi;
+document.getElementById("o-pencere").textContent = S.ozet.pencere;
+
+// --- Sahne, kamera, ışık ---
+const kap = document.getElementById("sahne");
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+kap.appendChild(renderer.domElement);
+
+const sahne = new THREE.Scene();
+sahne.background = new THREE.Color(0xeef0ec);
+const kamera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.05, 500);
+const boyut = Math.max(GEN, DER);
+kamera.position.set(MERKEZ.x - boyut * 0.55, boyut * 0.9, MERKEZ.z + boyut * 1.0);
+
+sahne.add(new THREE.HemisphereLight(0xffffff, 0xb8b0a0, 1.6));
+const gunes = new THREE.DirectionalLight(0xffffff, 1.6);
+gunes.position.set(MERKEZ.x + boyut * 0.6, boyut * 1.4, MERKEZ.z + boyut * 0.4);
+gunes.target.position.copy(MERKEZ);
+gunes.castShadow = true;
+gunes.shadow.mapSize.set(2048, 2048);
+const g = boyut * 0.9;
+Object.assign(gunes.shadow.camera, { left: -g, right: g, top: g, bottom: -g, near: 0.5, far: boyut * 4 });
+sahne.add(gunes, gunes.target);
+
+// Dış zemin
+const dis = new THREE.Mesh(new THREE.PlaneGeometry(boyut * 6, boyut * 6),
+  new THREE.MeshStandardMaterial({ color: 0xdfe3dc, roughness: 1 }));
+dis.rotation.x = -Math.PI / 2; dis.position.set(MERKEZ.x, -0.02, MERKEZ.z); dis.receiveShadow = true;
+sahne.add(dis);
+
+// --- Duvarlar, lentolar, denizlikler, camlar ---
+const malzeme = {
+  duvar:    new THREE.MeshStandardMaterial({ color: 0xe9e4da, roughness: 0.9 }),
+  lento:    new THREE.MeshStandardMaterial({ color: 0xe9e4da, roughness: 0.9 }),
+  denizlik: new THREE.MeshStandardMaterial({ color: 0xe9e4da, roughness: 0.9 }),
+  cam:      new THREE.MeshStandardMaterial({ color: 0x8fc3e8, transparent: true, opacity: 0.35, roughness: 0.1 }),
+};
+const kutuGeo = new THREE.BoxGeometry(1, 1, 1);
+const duvarGrubu = new THREE.Group();
+const engeller = [];   // yürürken çarpılacak kutular (XZ düzleminde)
+for (const k of S.kutular) {
+  const h = k.ust - k.alt;
+  const mesh = new THREE.Mesh(kutuGeo, malzeme[k.tur]);
+  mesh.scale.set(k.w, h, k.d);
+  mesh.position.set(k.x + k.w / 2, k.alt + h / 2, k.z + k.d / 2);
+  mesh.userData = { alt: k.alt, ust: k.ust };
+  if (k.tur !== "cam") { mesh.castShadow = true; mesh.receiveShadow = true; }
+  duvarGrubu.add(mesh);
+  if (k.alt < 1.0) engeller.push(k);   // duvar, denizlik, cam: geçilmez; lento: geçilir
+}
+sahne.add(duvarGrubu);
+
+// --- Oda zeminleri ve alan etiketleri ---
+const paleti = [0xd9c7a7, 0xc9d6c2, 0xd8c8c0, 0xc4cfd8, 0xdcd3b8, 0xcfc4d6, 0xc2d4cf, 0xe0cdb5];
+const etiketGrubu = new THREE.Group();
+function etiketYap(metin) {
+  const c = document.createElement("canvas"); c.width = 256; c.height = 96;
+  const x = c.getContext("2d");
+  x.fillStyle = "rgba(255,255,255,.92)"; x.beginPath(); x.roundRect(8, 16, 240, 64, 32); x.fill();
+  x.fillStyle = "#1f2421"; x.font = "600 34px system-ui, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle";
+  x.fillText(metin, 128, 49);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
+  sp.scale.set(boyut * 0.09, boyut * 0.034, 1); sp.renderOrder = 10;
+  return sp;
+}
+S.zeminler.forEach((z, i) => {
+  const sekil = new THREE.Shape(z.noktalar.map(([x, y]) => new THREE.Vector2(x, -y)));
+  const geo = new THREE.ShapeGeometry(sekil); geo.rotateX(-Math.PI / 2);
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: paleti[i % paleti.length], roughness: 0.8 }));
+  mesh.position.y = 0.005; mesh.receiveShadow = true;
+  sahne.add(mesh);
+  if (z.alan) {
+    const e = etiketYap(z.alan.toFixed(1) + " m²");
+    e.position.set(z.merkez[0], 3.4, z.merkez[1]);
+    etiketGrubu.add(e);
+  }
+});
+sahne.add(etiketGrubu);
+
+// --- Kontroller ---
+const yorunge = new OrbitControls(kamera, renderer.domElement);
+yorunge.target.copy(MERKEZ); yorunge.enableDamping = true;
+yorunge.maxPolarAngle = Math.PI / 2 - 0.05;
+yorunge.update();
+
+let mod = "yorunge";
+const ipucu = document.getElementById("ipucu");
+const btn = { yorunge: b("b-yorunge"), ust: b("b-ust"), yuru: b("b-yuru") };
+function b(id) { return document.getElementById(id); }
+function modSec(m) {
+  mod = m;
+  Object.entries(btn).forEach(([k, el]) => el.classList.toggle("aktif", k === m));
+  yorunge.enabled = m !== "yuru";
+  if (m === "ust") {
+    kamera.position.set(MERKEZ.x, boyut * 1.5, MERKEZ.z + 0.001);
+    yorunge.target.copy(MERKEZ); yorunge.update();
+    ipucu.textContent = "Üstten görünüm · Sürükle: döndür · Tekerlek: yakınlaş";
+  } else if (m === "yorunge") {
+    kamera.position.set(MERKEZ.x - boyut * 0.55, boyut * 0.9, MERKEZ.z + boyut * 1.0);
+    yorunge.target.copy(MERKEZ); yorunge.update();
+    ipucu.textContent = "Sürükle: döndür · Tekerlek: yakınlaş · Sağ tık: kaydır";
+  } else {
+    // En büyük odanın ortasından başla
+    const en = [...S.zeminler].sort((a, c) => (c.alan || 0) - (a.alan || 0))[0];
+    const [sx, sz] = en ? en.merkez : [MERKEZ.x, MERKEZ.z];
+    kamera.position.set(sx, 1.6, sz); yaw = 0; pitch = 0;
+    ipucu.textContent = "W A S D / ok tuşları: yürü · Sürükle: etrafa bak";
+  }
+}
+btn.yorunge.onclick = () => modSec("yorunge");
+btn.ust.onclick = () => modSec("ust");
+btn.yuru.onclick = () => modSec("yuru");
+
+// Yürüme modu: sürükleyerek bakma + klavye
+let yaw = 0, pitch = 0, surukle = null;
+const tus = {};
+addEventListener("keydown", e => { tus[e.code] = true; });
+addEventListener("keyup", e => { tus[e.code] = false; });
+renderer.domElement.addEventListener("pointerdown", e => { if (mod === "yuru") surukle = [e.clientX, e.clientY]; });
+addEventListener("pointerup", () => { surukle = null; });
+addEventListener("pointermove", e => {
+  if (mod !== "yuru" || !surukle) return;
+  yaw -= (e.clientX - surukle[0]) * 0.004;
+  pitch = Math.max(-1.2, Math.min(1.2, pitch - (e.clientY - surukle[1]) * 0.004));
+  surukle = [e.clientX, e.clientY];
+});
+const YARICAP = 0.22;
+function carpiyor(x, z) {
+  for (const k of engeller)
+    if (x > k.x - YARICAP && x < k.x + k.w + YARICAP && z > k.z - YARICAP && z < k.z + k.d + YARICAP) return true;
+  return false;
+}
+function yuru(dt) {
+  kamera.rotation.set(pitch, yaw, 0, "YXZ");
+  const ileri = (tus.KeyW || tus.ArrowUp ? 1 : 0) - (tus.KeyS || tus.ArrowDown ? 1 : 0);
+  const yan = (tus.KeyD || tus.ArrowRight ? 1 : 0) - (tus.KeyA || tus.ArrowLeft ? 1 : 0);
+  if (!ileri && !yan) return;
+  const hiz = 2.2 * dt;
+  const dx = (-Math.sin(yaw) * ileri + Math.cos(yaw) * yan) * hiz;
+  const dz = (-Math.cos(yaw) * ileri - Math.sin(yaw) * yan) * hiz;
+  const p = kamera.position;
+  if (!carpiyor(p.x + dx, p.z)) p.x += dx;   // eksen eksen dene: duvar boyunca kayabilsin
+  if (!carpiyor(p.x, p.z + dz)) p.z += dz;
+}
+
+// Duvar yüksekliği kaydırıcısı (kesit görünümü)
+const yk = document.getElementById("yukseklik");
+yk.oninput = () => {
+  const o = yk.value / 100;
+  document.getElementById("y-deger").textContent = yk.value + "%";
+  duvarGrubu.children.forEach(m => {
+    const alt = m.userData.alt * o, ust = m.userData.ust * o;
+    m.scale.y = Math.max(0.001, ust - alt); m.position.y = (alt + ust) / 2;
+  });
+};
+document.getElementById("etiketler").onchange = e => { etiketGrubu.visible = e.target.checked; };
+
+addEventListener("resize", () => {
+  kamera.aspect = innerWidth / innerHeight; kamera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+const saat = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(saat.getDelta(), 0.05);
+  if (mod === "yuru") yuru(dt); else yorunge.update();
+  renderer.render(sahne, kamera);
+});
+window.__hazir = true;
+</script>
+<script>
+  setTimeout(() => { if (!window.__hazir) document.getElementById("hata").style.display = "grid"; }, 8000);
+</script>
+</body>
+</html>

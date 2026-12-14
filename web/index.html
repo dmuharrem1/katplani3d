@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan3D — Kat planından 3D model</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--zemin:#f6f6f2;--yuzey:#fff;--murekkep:#0e1513;--soluk:#5c6863;--cizgi:#e3e3dc;
+  --vurgu:#0d6b55;--vurgu2:#12856a;--acik:#e4f1ec;--koyu:#0b1613;--koyu2:#12221d;
+  --golge:0 1px 2px rgba(14,21,19,.04),0 8px 24px rgba(14,21,19,.06);--r:18px}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--zemin);color:var(--murekkep);font:16px/1.55 Geist,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+button,input{font:inherit}
+.kap{max-width:1240px;margin:0 auto;padding:0 24px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ============ ÜST BAR + KAHRAMAN ============ -->
+<style>
+.ust{background:var(--koyu);color:#e9f0ed;position:relative;overflow:hidden}
+.ust::before{content:"";position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px),
+  linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px);
+  background-size:120px 120px,120px 120px,24px 24px,24px 24px;mask-image:linear-gradient(180deg,#000 40%,transparent)}
+nav{display:flex;align-items:center;justify-content:space-between;padding:20px 0;position:relative}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;color:#fff;text-decoration:none;letter-spacing:-.01em}
+.logo i{width:30px;height:30px;border-radius:9px;background:var(--vurgu2);display:grid;place-items:center}
+nav .baglar{display:flex;gap:26px;font-size:14.5px}
+nav .baglar a{color:#b9c9c2;text-decoration:none}
+nav .baglar a:hover{color:#fff}
+.kahraman{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:48px;align-items:center;padding:44px 0 72px;position:relative}
+.kahraman h1{font-size:clamp(34px,4.6vw,56px);line-height:1.03;letter-spacing:-.035em;margin:0 0 18px;font-weight:700;color:#fff}
+.kahraman h1 em{font-style:normal;color:#7fd6b9}
+.kahraman .giris{font-size:17.5px;color:#b9c9c2;max-width:520px;margin:0 0 28px}
+.yukle{background:rgba(255,255,255,.04);border:1.5px dashed rgba(255,255,255,.22);border-radius:var(--r);padding:26px;
+  text-align:center;transition:border-color .2s,background .2s;position:relative}
+.yukle.ustunde{border-color:#7fd6b9;background:rgba(127,214,185,.08)}
+.yukle p{margin:8px 0 16px;color:#b9c9c2;font-size:14.5px}
+.yukle b{color:#fff;font-size:16.5px;font-weight:600}
+.dugme{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:12px;padding:12px 20px;min-height:44px;
+  background:var(--vurgu2);color:#fff;font-weight:600;cursor:pointer;transition:transform .15s,background .15s;text-decoration:none}
+.dugme:hover{background:#16997a;transform:translateY(-1px)}
+.dugme:focus-visible,.cip:focus-visible,.sekme button:focus-visible{outline:3px solid #7fd6b9;outline-offset:2px}
+.dugme.ikincil{background:var(--yuzey);color:var(--murekkep);border:1px solid var(--cizgi)}
+.dugme.ikincil:hover{background:#fafaf7}
+.ornekler{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+.cip{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);
+  color:#dfe9e5;border-radius:12px;padding:6px 12px 6px 6px;cursor:pointer;font-size:13.5px;min-height:44px}
+.cip:hover{border-color:#7fd6b9}
+.cip img{width:32px;height:32px;object-fit:cover;border-radius:7px;background:#fff}
+.yukleniyor{position:absolute;inset:0;border-radius:var(--r);background:rgba(11,22,19,.92);display:none;
+  flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#dfe9e5;font-size:14.5px}
+.yukleniyor.acik{display:flex}
+.donen{width:34px;height:34px;border-radius:50%;border:3px solid rgba(255,255,255,.15);border-top-color:#7fd6b9;animation:don 0.8s linear infinite}
+@keyframes don{to{transform:rotate(360deg)}}
+.cizim svg{width:100%;height:auto;display:block}
+@media (max-width:900px){.kahraman{grid-template-columns:1fr;padding-top:20px}.cizim{order:-1;max-width:420px;margin:0 auto}nav .baglar{display:none}}
+</style>
+<div class="ust">
+  <div class="kap">
+    <nav>
+      <a class="logo" href="#"><i><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="1.8"><path d="M2 14V6l6-4 6 4v8H2z"/><path d="M6 14V9h4v5"/></svg></i>Plan3D</a>
+      <div class="baglar"><a href="#nasil">Nasıl çalışır</a><a href="#sonuc">Sonuç</a></div>
+    </nav>
+    <div class="kahraman">
+      <div>
+        <h1>Kat planını saniyeler içinde <em>gezilebilir 3D</em> modele dönüştür.</h1>
+        <p class="giris">Duvarlar, kapılar, pencereler ve odalar klasik görüntü işleme ile bulunur, alanlar metrekare olarak hesaplanır ve tarayıcıda içinde yürüyebileceğin bir model oluşur.</p>
+        <div class="yukle" id="yukle">
+          <b>Plan görselini buraya sürükle</b>
+          <p>PNG, JPG ya da WEBP · siyah-beyaz teknik çizim ya da renkli tanıtım planı</p>
+          <label class="dugme" for="dosya">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 11V2M4 6l4-4 4 4M2 11v3h12v-3"/></svg>
+            Dosya seç</label>
+          <input id="dosya" type="file" accept=".png,.jpg,.jpeg,.webp,image/*" hidden>
+          <div class="ornekler" id="ornekler"></div>
+          <div class="yukleniyor" id="yukleniyor"><div class="donen"></div><span id="yukleniyorMetin">Plan işleniyor…</span></div>
+        </div>
+      </div>
+      <div class="cizim" aria-hidden="true">
+        <svg viewBox="0 0 520 420">
+          <defs>
+            <linearGradient id="gSol" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#e8efe9"/><stop offset="1" stop-color="#bfd2c8"/></linearGradient>
+            <linearGradient id="gSag" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#cfddd5"/><stop offset="1" stop-color="#97b3a6"/></linearGradient>
+          </defs>
+          <g id="izo"></g>
+        </svg>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ SONUÇ ============ -->
+<style>
+#sonuc{padding:56px 0 24px;display:none}
+#sonuc.acik{display:block}
+.baslik{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+.baslik h2{font-size:clamp(26px,3vw,36px);letter-spacing:-.025em;line-height:1.1;margin:0}
+.baslik .alt{color:var(--soluk);font-size:14.5px;margin-top:6px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.etiket{background:var(--acik);color:var(--vurgu);border-radius:20px;padding:3px 10px;font-size:12.5px;font-weight:600}
+.hat{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;background:var(--yuzey);border:1px solid var(--cizgi);border-radius:var(--r);overflow:hidden;margin-bottom:16px;box-shadow:var(--golge)}
+.adim{padding:14px 16px;border-right:1px solid var(--cizgi);position:relative;opacity:.35;transition:opacity .35s}
+.adim:last-child{border-right:0}
+.adim.bitti{opacity:1}
+.adim .n{font-style:normal;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--cizgi);font-size:12px;font-weight:700;margin-right:8px;transition:background .3s,color .3s}
+.adim.bitti .n{background:var(--vurgu);color:#fff}
+.adim b{font-size:14px;font-weight:600}
+.adim span{display:block;color:var(--soluk);font-size:12.5px;margin-top:4px;padding-left:30px}
+.adim::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:0;background:var(--vurgu);transition:width .45s}
+.adim.bitti::after{width:100%}
+.kartlar{display:grid;grid-template-columns:1.4fr repeat(5,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.kart{background:var(--yuzey);border:1px solid var(--cizgi);border-radius:var(--r);padding:16px 18px;box-shadow:var(--golge)}
+.kart b{display:block;font-size:28px;font-weight:700;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}
+.kart span{color:var(--soluk);font-size:13px}
+.kart.ana{background:var(--vurgu);border-color:var(--vurgu);color:#fff}
+.kart.ana b{font-size:38px}.kart.ana span{color:#cde9df}
+.izleyici{background:var(--koyu);border-radius:22px;overflow:hidden;box-shadow:var(--golge);position:relative;margin-bottom:28px}
+.izleyici iframe{display:block;width:100%;height:min(72vh,680px);border:0;background:#eef0ec}
+.izleyici .arac{position:absolute;top:14px;right:14px;display:flex;gap:8px}
+.izleyici .arac button{background:rgba(255,255,255,.92);border:0;border-radius:10px;padding:8px 12px;min-height:40px;font-size:13.5px;font-weight:600;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.12)}
+.bos3d{height:280px;display:grid;place-items:center;color:#b9c9c2;text-align:center;padding:24px}
+@media (max-width:1000px){.kartlar{grid-template-columns:repeat(3,minmax(0,1fr))}.kart.ana{grid-column:1/-1}.hat{grid-template-columns:repeat(2,minmax(0,1fr))}.adim{border-bottom:1px solid var(--cizgi)}}
+</style>
+<section id="sonuc">
+  <div class="kap">
+    <div class="baslik">
+      <div>
+        <h2 id="sonucBaslik">Sonuç</h2>
+        <div class="alt" id="sonucAlt"></div>
+      </div>
+      <button class="dugme ikincil" id="ayarAc">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 4h7M13 4h1M2 12h1M7 12h7"/><circle cx="11" cy="4" r="2"/><circle cx="5" cy="12" r="2"/></svg>
+        Ölçek ve yükseklikler</button>
+    </div>
+    <div class="hat" id="hat"></div>
+    <div class="kartlar" id="kartlar"></div>
+    <div class="izleyici" id="izleyici"></div>
+  </div>
+</section>
+
+<!-- ============ SEKMELER ============ -->
+<style>
+#detay{display:none;padding-bottom:40px}
+#detay.acik{display:block}
+.sekme{display:inline-flex;background:#ecebe4;border-radius:14px;padding:4px;gap:2px;margin-bottom:18px;flex-wrap:wrap}
+.sekme button{border:0;background:none;border-radius:10px;padding:9px 16px;min-height:40px;cursor:pointer;color:var(--soluk);font-weight:600;font-size:14.5px}
+.sekme button[aria-selected=true]{background:var(--yuzey);color:var(--murekkep);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.panel{display:none}.panel.acik{display:block}
+.yuzey{background:var(--yuzey);border:1px solid var(--cizgi);border-radius:var(--r);box-shadow:var(--golge);padding:20px}
+/* önce/sonra */
+.kars-ust{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.kars-ust .sekme{margin:0}
+.lejant{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--soluk)}
+.lejant i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.kars{position:relative;margin:0 auto;width:fit-content;max-width:100%;cursor:ew-resize;user-select:none;touch-action:none;border-radius:12px;overflow:hidden;background:#fff}
+.kars img{display:block;max-width:100%;max-height:70vh;width:auto;height:auto}
+.kars .ust2{position:absolute;inset:0;clip-path:inset(0 0 0 50%)}
+.kars .ust2 img{width:100%;height:100%;max-height:none}
+.kars .cz{position:absolute;top:0;bottom:0;left:50%;width:2px;background:var(--vurgu);transform:translateX(-50%)}
+.kars .tt{position:absolute;top:50%;left:50%;width:40px;height:40px;border-radius:50%;background:var(--vurgu);color:#fff;display:grid;place-items:center;transform:translate(-50%,-50%);box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.kars .ek{position:absolute;top:12px;background:rgba(14,21,19,.78);color:#fff;font-size:12.5px;padding:4px 10px;border-radius:20px}
+/* aşamalar */
+.asamalar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.asama{background:var(--yuzey);border:1px solid var(--cizgi);border-radius:var(--r);overflow:hidden;box-shadow:var(--golge)}
+.asama .res{background:#fafaf7;border-bottom:1px solid var(--cizgi);aspect-ratio:16/10;display:grid;place-items:center;padding:12px}
+.asama .res img{max-width:100%;max-height:100%;object-fit:contain}
+.asama .ac{padding:14px 18px}
+.asama h3{margin:0 0 4px;font-size:16px;letter-spacing:-.01em}
+.asama p{margin:0;color:var(--soluk);font-size:14px}
+.asama .tk{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.asama .tk span{font-size:12px;background:#f1f0ea;border-radius:6px;padding:2px 8px;color:#3d4743}
+/* odalar */
+.odalar{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
+.odalar .res img{width:100%;border-radius:12px;display:block}
+table{width:100%;border-collapse:collapse;font-size:14.5px;font-variant-numeric:tabular-nums}
+th{text-align:left;color:var(--soluk);font-weight:500;font-size:13px;padding:8px 10px;border-bottom:1px solid var(--cizgi)}
+td{padding:10px;border-bottom:1px solid #f0efe9;vertical-align:middle}
+tfoot td{font-weight:700;border-bottom:0}
+.rk{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:9px;vertical-align:-1px}
+.cubuk{height:6px;border-radius:3px;background:#f0efe9;margin-top:6px;overflow:hidden}
+.cubuk i{display:block;height:100%;border-radius:3px}
+.indir{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.indir button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:var(--yuzey);border:1px solid var(--cizgi);border-radius:14px;padding:16px 18px;cursor:pointer;min-height:44px;transition:border-color .15s,transform .15s}
+.indir button:hover{border-color:var(--vurgu);transform:translateY(-1px)}
+.indir button b{font-weight:600}.indir button span{color:var(--soluk);font-size:13px}
+@media (max-width:800px){.asamalar,.odalar,.indir{grid-template-columns:1fr}}
+</style>
+<section id="detay">
+  <div class="kap">
+    <div class="sekme" role="tablist" id="sekmeler">
+      <button role="tab" aria-selected="true" data-p="pKars">Karşılaştır</button>
+      <button role="tab" aria-selected="false" data-p="pAsama">Aşamalar</button>
+      <button role="tab" aria-selected="false" data-p="pOda">Odalar</button>
+      <button role="tab" aria-selected="false" data-p="pIndir">İndir</button>
+    </div>
+
+    <div class="panel acik" id="pKars">
+      <div class="yuzey">
+        <div class="kars-ust">
+          <div class="sekme" id="katman">
+            <button aria-selected="true" data-k="vektorler">Duvarlar ve açıklıklar</button>
+            <button aria-selected="false" data-k="odalar">Odalar</button>
+            <button aria-selected="false" data-k="maske">Duvar maskesi</button>
+          </div>
+          <div class="lejant">
+            <span><i style="background:#dc2828"></i>yatay duvar</span><span><i style="background:#283cdc"></i>dikey duvar</span>
+            <span><i style="background:#00aa00"></i>kapı</span><span><i style="background:#ff8c00"></i>pencere</span><span><i style="background:#c800c8"></i>açıklık</span>
+          </div>
+        </div>
+        <div class="kars" id="kars">
+          <img id="karsAlt" alt="Orijinal plan">
+          <div class="ust2" id="karsUst"><img id="karsUstImg" alt="Tespit sonucu"></div>
+          <div class="cz" id="karsCz"></div>
+          <div class="tt" id="karsTt"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#fff" stroke-width="2"><path d="M6 4L2 9l4 5M12 4l4 5-4 5"/></svg></div>
+          <span class="ek" style="left:12px">Orijinal</span><span class="ek" style="right:12px">Tespit</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" id="pAsama"><div class="asamalar" id="asamalar"></div></div>
+
+    <div class="panel" id="pOda">
+      <div class="odalar">
+        <div class="yuzey res"><img id="odaGorsel" alt="Bulunan odalar"></div>
+        <div class="yuzey" id="odaTablo"></div>
+      </div>
+    </div>
+
+    <div class="panel" id="pIndir">
+      <div class="indir" id="indir"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ NASIL ÇALIŞIR ============ -->
+<style>
+#nasil{padding:64px 0 72px;border-top:1px solid var(--cizgi);background:var(--yuzey)}
+#nasil h2{font-size:clamp(26px,3vw,36px);letter-spacing:-.025em;margin:0 0 8px}
+#nasil .ac{color:var(--soluk);max-width:640px;margin:0 0 32px}
+.adimlar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;counter-reset:a}
+.adimlar div{border-top:2px solid var(--vurgu);padding-top:14px;counter-increment:a}
+.adimlar div::before{content:counter(a);display:block;font-size:13px;font-weight:700;color:var(--vurgu);margin-bottom:6px}
+.adimlar h3{font-size:16px;margin:0 0 6px;letter-spacing:-.01em}
+.adimlar p{font-size:14px;color:var(--soluk);margin:0}
+footer{padding:26px 0;color:var(--soluk);font-size:13.5px;border-top:1px solid var(--cizgi)}
+@media (max-width:900px){.adimlar{grid-template-columns:1fr 1fr}}
+</style>
+<section id="nasil">
+  <div class="kap">
+    <h2>Nasıl çalışır?</h2>
+    <p class="ac">Derin öğrenme kullanılmaz; her adım açıklanabilir klasik görüntü işleme yöntemleriyle yapılır.</p>
+    <div class="adimlar">
+      <div><h3>Ön işleme</h3><p>Eğiklik Hough dönüşümüyle düzeltilir, görüntü Otsu ile eşiklenir. Renkli planlarda en koyu ton duvar kabul edilir.</p></div>
+      <div><h3>Duvar maskesi</h3><p>Duvar kalınlığı mesafe dönüşümüyle ölçülür; morfolojik açma ile yazılar ve mobilyalar silinir.</p></div>
+      <div><h3>Kapı ve pencere</h3><p>Hizalı duvarlar arasındaki boşluklarda kapı yayı ve dış duvarda paralel çizgiler aranır.</p></div>
+      <div><h3>Odalar ve ölçek</h3><p>Kapalı alanlar bağlı bileşen analiziyle ayrılır; ölçek kapı genişliklerinden tahmin edilir.</p></div>
+      <div><h3>3D model</h3><p>Duvarlar yükseltilir, kapılara lento, pencerelere denizlik ve cam eklenir.</p></div>
+    </div>
+  </div>
+</section>
+<footer><div class="kap">Plan3D · Görüntü İşleme dersi projesi · OpenCV, NumPy ve three.js</div></footer>
+
+<!-- ============ AYARLAR ÇEKMECESİ ============ -->
+<style>
+.perde{position:fixed;inset:0;background:rgba(11,22,19,.4);opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
+.perde.acik{opacity:1;pointer-events:auto}
+.cekmece{position:fixed;top:0;right:0;bottom:0;width:min(400px,100%);background:var(--yuzey);z-index:21;transform:translateX(100%);visibility:hidden;transition:transform .25s,visibility 0s .25s;padding:26px;overflow:auto;box-shadow:-10px 0 40px rgba(0,0,0,.12)}
+.cekmece.acik{transform:none;visibility:visible;transition:transform .25s}
+.cekmece h3{margin:0 0 4px;font-size:20px;letter-spacing:-.01em}
+.cekmece .not{color:var(--soluk);font-size:13.5px;margin:0 0 20px}
+.alan{margin-bottom:18px}
+.alan label{display:flex;justify-content:space-between;font-size:14px;font-weight:600;margin-bottom:8px}
+.alan label output{font-weight:500;color:var(--soluk);font-variant-numeric:tabular-nums}
+.alan input[type=range]{width:100%;accent-color:var(--vurgu);min-height:28px}
+.alan input[type=number]{width:100%;border:1px solid var(--cizgi);border-radius:10px;padding:10px 12px;font-size:16px}
+.alan .sekme{width:100%;display:flex;margin:0}.alan .sekme button{flex:1}
+.cekmece .alt-bar{display:flex;gap:10px;margin-top:24px}
+.bildirim{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:var(--murekkep);color:#fff;padding:12px 18px;border-radius:12px;font-size:14.5px;opacity:0;transition:.25s;z-index:30;max-width:calc(100% - 32px)}
+.bildirim.acik{opacity:1;transform:translate(-50%,0)}
+</style>
+<div class="perde" id="perde"></div>
+<aside class="cekmece" id="cekmece" aria-label="Ayarlar">
+  <h3>Ölçek ve yükseklikler</h3>
+  <p class="not">Değişiklikler "Uygula"ya basınca plana yeniden uygulanır.</p>
+  <div class="alan">
+    <label>Ölçek</label>
+    <div class="sekme" id="olcekModu">
+      <button aria-selected="true" data-m="oto">Otomatik</button>
+      <button aria-selected="false" data-m="elle">Elle gir</button>
+    </div>
+  </div>
+  <div class="alan" id="elleAlan" style="display:none">
+    <label for="olcek">1 metre kaç piksel?</label>
+    <input id="olcek" type="number" min="1" step="0.5" value="50">
+    <p class="not" style="margin:8px 0 0">Örn. planda 3,3 m yazan oda 174 piksel genişliğindeyse 174 ÷ 3,3 ≈ 52,7</p>
+  </div>
+  <div class="alan"><label for="duvar_y">Duvar yüksekliği <output id="o_duvar_y"></output></label><input id="duvar_y" type="range" min="2.2" max="4" step="0.1" value="2.7"></div>
+  <div class="alan"><label for="kapi_y">Kapı yüksekliği <output id="o_kapi_y"></output></label><input id="kapi_y" type="range" min="1.8" max="2.6" step="0.05" value="2.1"></div>
+  <div class="alan"><label for="denizlik">Pencere alt kotu <output id="o_denizlik"></output></label><input id="denizlik" type="range" min="0" max="1.5" step="0.05" value="0.9"></div>
+  <div class="alan"><label for="pencere_ust">Pencere üst kotu <output id="o_pencere_ust"></output></label><input id="pencere_ust" type="range" min="1.6" max="2.6" step="0.05" value="2.1"></div>
+  <div class="alt-bar"><button class="dugme" id="uygula">Uygula</button><button class="dugme ikincil" id="ayarKapat">Kapat</button></div>
+</aside>
+<div class="bildirim" id="bildirim" role="status"></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const sayi = (v, b = 1) => Number(v).toLocaleString("tr-TR", {minimumFractionDigits: b, maximumFractionDigits: b});
+let dosya = null, dosyaAdi = "", sonuc = null, olcekModu = "oto";
+
+/* ---------- Kahraman çizimi: izometrik ev ---------- */
+const izo = (x, y, z = 0) => [260 + (x - y) * 0.866 * 2.4, 150 + (x + y) * 0.5 * 2.4 - z * 2.4];
+const p = pts => pts.map(q => izo(...q).map(v => v.toFixed(1)).join(",")).join(" ");
+const duvarlar = [[0,0,90,0],[90,0,90,70],[0,70,90,70],[0,0,0,70],[45,0,45,40],[45,40,90,40],[0,35,30,35]];
+const H = 26, T = 3;
+let svg = `<polygon points="${p([[0,0],[90,0],[90,70],[0,70]])}" fill="#1b3a31" stroke="#2c564a"/>`;
+[[0,0,45,35,"#2a5b4d"],[45,0,90,40,"#24503f"],[0,35,45,70,"#2f6655"],[45,40,90,70,"#275647"]].forEach(([a,b,c,d,r]) =>
+  svg += `<polygon points="${p([[a+1,b+1],[c-1,b+1],[c-1,d-1],[a+1,d-1]])}" fill="${r}"/>`);
+duvarlar.sort((u, v) => (u[0]+u[1]+u[2]+u[3]) - (v[0]+v[1]+v[2]+v[3])).forEach(([x1,y1,x2,y2]) => {
+  const yatay = y1 === y2, a = yatay ? [x1, y1 - T/2] : [x1 - T/2, y1], b = yatay ? [x2, y2 + T/2] : [x2 + T/2, y2];
+  const [X1, Y1] = a, [X2, Y2] = b;
+  svg += `<polygon points="${p([[X1,Y2,0],[X2,Y2,0],[X2,Y2,H],[X1,Y2,H]])}" fill="url(#gSol)"/>`;
+  svg += `<polygon points="${p([[X2,Y1,0],[X2,Y2,0],[X2,Y2,H],[X2,Y1,H]])}" fill="url(#gSag)"/>`;
+  svg += `<polygon points="${p([[X1,Y1,H],[X2,Y1,H],[X2,Y2,H],[X1,Y2,H]])}" fill="#0e1f1a"/>`;
+});
+$("izo").innerHTML = svg;
+
+/* ---------- Örnek planlar ---------- */
+fetch("/api/ornekler").then(r => r.json()).then(liste => {
+  $("ornekler").innerHTML = liste.map(ad =>
+    `<button class="cip" data-ad="${esc(ad)}"><img src="/ornek/${encodeURIComponent(ad)}" alt="">${esc(ad.replace(/\.[^.]+$/, ""))}</button>`).join("");
+  $("ornekler").querySelectorAll(".cip").forEach(b => b.onclick = async () => {
+    const r = await fetch("/ornek/" + encodeURIComponent(b.dataset.ad));
+    dosyaSec(await r.blob(), b.dataset.ad);
+  });
+}).catch(() => {});
+
+/* ---------- Dosya seçme / sürükle-bırak ---------- */
+const alan = $("yukle");
+$("dosya").onchange = e => { if (e.target.files[0]) dosyaSec(e.target.files[0], e.target.files[0].name); };
+["dragenter", "dragover"].forEach(t => alan.addEventListener(t, e => { e.preventDefault(); alan.classList.add("ustunde"); }));
+["dragleave", "drop"].forEach(t => alan.addEventListener(t, e => { e.preventDefault(); alan.classList.remove("ustunde"); }));
+alan.addEventListener("drop", e => { const f = e.dataTransfer.files[0]; if (f) dosyaSec(f, f.name); });
+function dosyaSec(blob, ad) { dosya = blob; dosyaAdi = ad; analizEt(); }
+
+/* ---------- Analiz isteği ---------- */
+const mesajlar = ["Eşikleniyor…", "Duvarlar ayıklanıyor…", "Kapılar ve pencereler aranıyor…", "Odalar bulunuyor…", "3D model kuruluyor…"];
+async function analizEt() {
+  if (!dosya) return;
+  $("yukleniyor").classList.add("acik");
+  let i = 0; const zam = setInterval(() => $("yukleniyorMetin").textContent = mesajlar[i++ % mesajlar.length], 450);
+  const q = new URLSearchParams();
+  if (olcekModu === "elle") q.set("olcek", $("olcek").value);
+  ["duvar_y", "kapi_y", "denizlik", "pencere_ust"].forEach(k => q.set(k, $(k).value));
+  try {
+    const r = await fetch("/api/analiz?" + q, {method: "POST", body: dosya, headers: {"X-Dosya-Adi": encodeURIComponent(dosyaAdi)}});
+    const v = await r.json();
+    if (!r.ok) throw new Error(v.hata || "Bir hata oluştu.");
+    sonuc = v; goster(v);
+  } catch (h) { bildir(h.message || "Sunucuya ulaşılamadı. python sunucu.py çalışıyor mu?"); }
+  finally { clearInterval(zam); $("yukleniyor").classList.remove("acik"); $("dosya").value = ""; }
+}
+
+/* ---------- Sonuçları göster ---------- */
+function goster(v) {
+  $("sonuc").classList.add("acik"); $("detay").classList.add("acik");
+  $("sonucBaslik").textContent = v.ad.replace(/\.[^.]+$/, "");
+  const olc = v.olcek ? `1 m = ${sayi(v.olcek)} px (${v.olcek_kaynak === "elle" ? "elle" : v.olcek_kapi_sayisi + " kapıdan tahmin"})` : "ölçek yok";
+  $("sonucAlt").innerHTML = `<span>${v.boyut[0]}×${v.boyut[1]} px</span><span>·</span><span>${esc(olc)}</span>` +
+    (v.renkli_plan ? `<span class="etiket">Renkli plan algılandı</span>` : "") +
+    (v.egiklik ? `<span class="etiket">${sayi(Math.abs(v.egiklik))}° eğiklik düzeltildi</span>` : "");
+
+  // işlem hattı: adımlar sırayla "biter"
+  const adimlar = [["Yükleme", "hazır"], ...Object.entries(v.sureler).map(([a, ms]) => [a, ms < 1 ? "<1 ms" : Math.round(ms) + " ms"])];
+  $("hat").innerHTML = adimlar.map(([a, s], i) => `<div class="adim" data-i="${i}"><i class="n">${i + 1}</i><b>${esc(a)}</b><span>${esc(s)}</span></div>`).join("");
+  $("hat").querySelectorAll(".adim").forEach((el, i) => setTimeout(() => el.classList.add("bitti"), 120 + i * 160));
+
+  const sure = Object.values(v.sureler).reduce((a, b) => a + b, 0);
+  const kartlar = [
+    ["ana", v.olcek ? sayi(v.toplam_alan, 1) + " m²" : "–", "toplam oda alanı"],
+    ["", v.odalar.length, "oda"], ["", v.sayilar.kapi, "kapı"], ["", v.sayilar.pencere, "pencere"],
+    ["", v.kalinlik + " px", "duvar kalınlığı"], ["", sure < 1000 ? Math.round(sure) + " ms" : sayi(sure / 1000, 2) + " sn", "işlem süresi"],
+  ];
+  $("kartlar").innerHTML = kartlar.map(([c, d, e]) => `<div class="kart ${c}"><b>${esc(d)}</b><span>${esc(e)}</span></div>`).join("");
+
+  // 3D
+  if (v.goruntuleyici) {
+    $("izleyici").innerHTML = `<iframe title="3D model" id="iframe3d"></iframe>
+      <div class="arac"><button id="tamEkran">Tam ekran</button><button id="yeniSekme">Yeni sekmede aç</button></div>`;
+    $("iframe3d").srcdoc = v.goruntuleyici;
+    $("tamEkran").onclick = () => { try { $("iframe3d").requestFullscreen(); } catch (e) {} };
+    $("yeniSekme").onclick = () => window.open(URL.createObjectURL(new Blob([v.goruntuleyici], {type: "text/html"})), "_blank");
+  } else {
+    $("izleyici").innerHTML = `<div class="bos3d">3D model için ölçek gerekli.<br>Sağ üstteki "Ölçek ve yükseklikler"den elle bir ölçek gir.</div>`;
+  }
+
+  // karşılaştırma
+  $("karsAlt").src = v.gorseller.orijinal; katmanSec(document.querySelector("#katman [aria-selected=true]").dataset.k);
+
+  // aşamalar
+  const asamalar = [
+    ["orijinal", "1 · Orijinal plan", "Yüklenen görüntü; gerekiyorsa eğikliği düzeltilmiş hali.", ["Hough dönüşümü"]],
+    ["ikili", "2 · Eşikleme", "Koyu çizgiler ayrılır. Renkli planlarda yalnızca en koyu ton alınır.", ["Otsu", "Histogram tepesi"]],
+    ["maske", "3 · Duvar maskesi", `Kalınlığı ${v.kalinlik} px'ten ince her şey silinir.`, ["Mesafe dönüşümü", "Morfolojik açma"]],
+    ["vektorler", "4 · Duvarlar, kapılar, pencereler", `${v.duvar_sayisi} duvar parçası, ${v.sayilar.kapi} kapı, ${v.sayilar.pencere} pencere.`, ["Yönlü yapılandırma elemanı", "Yay örnekleme", "Işın izleme"]],
+  ];
+  $("asamalar").innerHTML = asamalar.map(([k, b, a, t]) => `<div class="asama"><div class="res"><img src="${v.gorseller[k]}" alt="${esc(b)}"></div>
+    <div class="ac"><h3>${esc(b)}</h3><p>${esc(a)}</p><div class="tk">${t.map(x => `<span>${esc(x)}</span>`).join("")}</div></div></div>`).join("");
+
+  // odalar
+  $("odaGorsel").src = v.gorseller.odalar;
+  const odalar = [...v.odalar].sort((a, b) => b.alan_px - a.alan_px);
+  const enBuyuk = odalar.length ? odalar[0].alan_px : 1;
+  const renk = r => /^#[0-9a-f]{6}$/i.test(r || "") ? r : "#ccc";
+  $("odaTablo").innerHTML = odalar.length ? `<table><thead><tr><th>Oda</th><th>Alan</th><th>En × Boy</th></tr></thead><tbody>` +
+    odalar.map(o => `<tr><td><span class="rk" style="background:${renk(o.renk)}"></span>Oda ${esc(o.no)}</td>
+      <td><b>${v.olcek ? sayi(o.alan_m2, 1) + " m²" : esc(o.alan_px) + " px"}</b><div class="cubuk"><i style="width:${(o.alan_px / enBuyuk * 100).toFixed(1)}%;background:${renk(o.renk)}"></i></div></td>
+      <td>${v.olcek ? sayi(o.en_m, 2) + " × " + sayi(o.boy_m, 2) + " m" : "–"}</td></tr>`).join("") +
+    `</tbody>${v.olcek ? `<tfoot><tr><td>Toplam</td><td>${sayi(v.toplam_alan, 1)} m²</td><td></td></tr></tfoot>` : ""}</table>`
+    : `<p style="color:var(--soluk);margin:0">Kapalı oda bulunamadı.</p>`;
+
+  // indir
+  const taban = v.ad.replace(/\.[^.]+$/, "");
+  const indirmeler = [
+    ["vektorler", "Tespit görseli", "PNG · duvarlar, kapılar, pencereler", () => indirUri(v.gorseller.vektorler, taban + "_tespit.jpg")],
+    ["odalar", "Oda görseli", "JPG · renkli odalar ve alanlar", () => indirUri(v.gorseller.odalar, taban + "_odalar.jpg")],
+    ["json", "Plan verisi", "JSON · duvar, boşluk ve oda koordinatları", () => indirMetin(JSON.stringify(v.plan, null, 2), taban + "_plan.json", "application/json")],
+  ];
+  if (v.goruntuleyici) indirmeler.push(
+    ["html", "Gezilebilir model", "HTML · tarayıcıda açılır", () => indirMetin(v.goruntuleyici, taban + "_3d.html", "text/html")],
+    ["obj", "3D model", "OBJ · Blender ve diğer 3D programları", () => indirMetin(v.obj, taban + "_model.obj", "text/plain")]);
+  $("indir").innerHTML = indirmeler.map(([k, b, a], i) => `<button data-i="${i}"><b>${esc(b)}</b><span>${esc(a)}</span></button>`).join("");
+  $("indir").querySelectorAll("button").forEach(b => b.onclick = indirmeler[b.dataset.i][3]);
+
+  $("sonuc").scrollIntoView({behavior: "smooth"});
+}
+
+/* ---------- İndirme ---------- */
+function indirUri(uri, ad) { const a = document.createElement("a"); a.href = uri; a.download = ad; a.click(); }
+function indirMetin(metin, ad, tur) { const u = URL.createObjectURL(new Blob([metin], {type: tur})); indirUri(u, ad); setTimeout(() => URL.revokeObjectURL(u), 2000); }
+
+/* ---------- Sekmeler ---------- */
+function sekmeGrubu(kapsayici, secince) {
+  kapsayici.querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+    kapsayici.querySelectorAll("button").forEach(x => x.setAttribute("aria-selected", x === b));
+    secince(b);
+  }));
+}
+sekmeGrubu($("sekmeler"), b => document.querySelectorAll(".panel").forEach(p => p.classList.toggle("acik", p.id === b.dataset.p)));
+sekmeGrubu($("katman"), b => katmanSec(b.dataset.k));
+sekmeGrubu($("olcekModu"), b => { olcekModu = b.dataset.m; $("elleAlan").style.display = olcekModu === "elle" ? "" : "none"; });
+function katmanSec(k) { if (sonuc) $("karsUstImg").src = sonuc.gorseller[k]; }
+
+/* ---------- Önce / sonra kaydırıcısı ---------- */
+let basili = false;
+function kaydir(x) {
+  const r = $("kars").getBoundingClientRect();
+  const yuzde = Math.max(0, Math.min(100, (x - r.left) / r.width * 100));
+  $("karsUst").style.clipPath = `inset(0 0 0 ${yuzde}%)`;
+  $("karsCz").style.left = $("karsTt").style.left = yuzde + "%";
+}
+$("kars").addEventListener("pointerdown", e => { basili = true; kaydir(e.clientX); });
+addEventListener("pointerup", () => basili = false);
+addEventListener("pointermove", e => { if (basili) kaydir(e.clientX); });
+
+/* ---------- Ayarlar çekmecesi ---------- */
+const cekmece = (acik) => { $("cekmece").classList.toggle("acik", acik); $("perde").classList.toggle("acik", acik); };
+$("ayarAc").onclick = () => cekmece(true);
+$("ayarKapat").onclick = $("perde").onclick = () => cekmece(false);
+$("uygula").onclick = () => { cekmece(false); analizEt(); };
+["duvar_y", "kapi_y", "denizlik", "pencere_ust"].forEach(k => {
+  const yaz = () => $("o_" + k).textContent = sayi($(k).value, 2) + " m";
+  $(k).addEventListener("input", yaz); yaz();
+});
+addEventListener("keydown", e => { if (e.key === "Escape") cekmece(false); });
+
+/* ---------- Bildirim ---------- */
+let bZaman;
+function bildir(m) { const b = $("bildirim"); b.textContent = m; b.classList.add("acik"); clearTimeout(bZaman); bZaman = setTimeout(() => b.classList.remove("acik"), 4200); }
+}
+</script>
+</body>
+</html>
