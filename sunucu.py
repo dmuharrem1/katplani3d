@@ -1,13 +1,3 @@
-"""
-Kat Planından 3D — web sunucusu
-
-Görüntü işleme hattını (src/katplani.py) bir web sayfasına bağlar.
-Ekstra kurulum gerektirmez: Python'un kendi http.server modülünü kullanır.
-
-Çalıştırma:
-    python sunucu.py
-Tarayıcıda http://localhost:8000 adresi açılır.
-"""
 import os
 import sys
 import json
@@ -24,17 +14,18 @@ import numpy as np
 
 KOK = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(KOK, "src"))
-from katplani import analiz_et, goruntuleyici_html          # noqa: E402
-from model3d import obj_yaz                                 # noqa: E402
+from katplani import analiz_et, goruntuleyici_html
+from model3d import obj_yaz
 
 WEB = os.path.join(KOK, "web")
+DOKULAR = os.path.join(WEB, "dokular")
+MALZEMELER = ("parke", "fayans", "siva", "ahsap")
 DATA = os.path.join(KOK, "data")
 GORSEL_UZANTI = (".png", ".jpg", ".jpeg", ".webp")
 PORT = 8000
 
 
 def veri_uri(goruntu, en=1600, kalite=88):
-    """Görüntüyü küçültüp sayfaya gömülebilir JPEG'e (data URI) çevirir."""
     if goruntu.ndim == 2:
         goruntu = cv2.cvtColor(goruntu, cv2.COLOR_GRAY2BGR)
     if goruntu.shape[1] > en:
@@ -55,14 +46,44 @@ def obj_metni(sahne):
 
 
 def gomulu_goruntuleyici(sahne):
-    """Sayfaya gömülecek 3D görüntüleyici: sayfadaki kartlarla tekrar eden
-    başlık ve özet sayılar gizlenir, sadece kontroller kalır."""
     return goruntuleyici_html(sahne).replace(
         "</style>", "#panel h1,#panel .alt,#panel .ozet{display:none}#panel{width:250px}</style>", 1)
 
 
+def doku_listesi():
+    sonuc = {}
+    if not os.path.isdir(DOKULAR):
+        return sonuc
+    for ad in MALZEMELER:
+        klasor = os.path.join(DOKULAR, ad)
+        if not os.path.isdir(klasor):
+            continue
+        dosyalar = []
+        for kok, _, liste in os.walk(klasor):
+            dosyalar += [os.path.relpath(os.path.join(kok, f), DOKULAR).replace(os.sep, "/")
+                         for f in liste if f.lower().endswith((".jpg", ".jpeg", ".png"))]
+
+        def bul(*anahtarlar, haric=()):
+            for f in sorted(dosyalar):
+                k = os.path.basename(f).lower()
+                if any(a in k for a in anahtarlar) and not any(h in k for h in haric):
+                    return "/dokular/" + f
+            return None
+
+        harita = {
+            "renk": bul("color", "diff", "albedo", "basecolor"),
+            "normal": bul("normalgl", "nor_gl") or bul("normal", "nor_", haric=("normaldx", "nor_dx")),
+            "puruz": bul("roughness", "rough"),
+        }
+        if harita["renk"]:
+            sonuc[ad] = harita
+    hdr = sorted(f for f in os.listdir(DOKULAR) if f.lower().endswith(".hdr"))
+    if hdr:
+        sonuc["ortam"] = "/dokular/" + hdr[0]
+    return sonuc
+
+
 def sayi(q, ad):
-    """Sorgu parametresinden sayı okur; yoksa ya da geçersizse None."""
     try:
         return float(q[ad][0]) if ad in q and q[ad][0] != "" else None
     except ValueError:
@@ -70,7 +91,6 @@ def sayi(q, ad):
 
 
 def analiz_yaniti(bayt, ad, q):
-    """Yüklenen görüntüyü işler ve sayfanın ihtiyaç duyduğu her şeyi JSON olarak döndürür."""
     goruntu = cv2.imdecode(np.frombuffer(bayt, np.uint8), cv2.IMREAD_COLOR)
     if goruntu is None:
         raise ValueError("Görüntü okunamadı. PNG, JPG ya da WEBP dosyası yükleyin.")
@@ -90,7 +110,7 @@ def analiz_yaniti(bayt, ad, q):
         "sayilar": s["sayilar"],
         "duvar_sayisi": s["duvar_sayisi"],
         "olcek": s["olcek"],
-        "olcek_kaynak": "elle" if elle_olcek else ("kapi" if s["olcek"] else None),
+        "olcek_kaynak": s["olcek_kaynak"],
         "olcek_kapi_sayisi": s["olcek_kapi_sayisi"],
         "odalar": odalar,
         "toplam_alan": round(sum(o["alan_m2"] or 0 for o in odalar), 2),
@@ -108,7 +128,7 @@ def analiz_yaniti(bayt, ad, q):
 
 
 class Isleyici(BaseHTTPRequestHandler):
-    def log_message(self, bicim, *args):        # terminali sade tut
+    def log_message(self, bicim, *args):
         pass
 
     def gonder(self, kod, govde, tur="application/json; charset=utf-8"):
@@ -133,11 +153,20 @@ class Isleyici(BaseHTTPRequestHandler):
         yol = urlparse(self.path).path
         if yol in ("/", "/index.html"):
             return self.dosya_gonder(os.path.join(WEB, "index.html"), "text/html; charset=utf-8")
+        if yol == "/api/dokular":
+            return self.gonder(200, doku_listesi())
+        if yol.startswith("/dokular/"):
+            tam = os.path.realpath(os.path.join(DOKULAR, unquote(yol[len("/dokular/"):])))
+            if not tam.startswith(os.path.realpath(DOKULAR) + os.sep):
+                return self.gonder(404, {"hata": "Bulunamadı"})
+            uzanti = os.path.splitext(tam)[1].lower()
+            tur = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png"}.get(uzanti, "application/octet-stream")
+            return self.dosya_gonder(tam, tur)
         if yol == "/api/ornekler":
             liste = sorted(f for f in os.listdir(DATA) if f.lower().endswith(GORSEL_UZANTI)) if os.path.isdir(DATA) else []
             return self.gonder(200, liste)
         if yol.startswith("/ornek/"):
-            ad = os.path.basename(unquote(yol[len("/ornek/"):]))   # klasör dışına çıkılmasın
+            ad = os.path.basename(unquote(yol[len("/ornek/"):]))
             uzanti = os.path.splitext(ad)[1].lower()
             if uzanti not in GORSEL_UZANTI:
                 return self.gonder(404, {"hata": "Bulunamadı"})

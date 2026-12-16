@@ -1,21 +1,3 @@
-"""
-3. Aşama (a): Oda tespiti ve alan hesabı
-
-2. aşamanın JSON çıktısını (duvarlar + kapı/pencere boşlukları) kullanır:
-  1) Duvarlar boş bir tuvale çizilir, kapı/pencere boşlukları da kapatılır.
-  2) Geriye kalan boş alanlar bağlı bileşen analiziyle ayrılır; her kapalı alan bir odadır.
-     Görüntü kenarına değen alan binanın dışıdır ve atılır.
-  3) Ölçek (piksel/metre) ile her odanın alanı m² olarak hesaplanır.
-
-Ölçek iki şekilde verilebilir:
-  --olcek 120          -> 1 metre = 120 piksel
-  --olcek_sec          -> plan açılır, uzunluğunu bildiğin bir kenarın iki ucuna tıklarsın,
-                          sonra kaç metre olduğunu yazarsın
-
-Kullanım:
-    python src/oda_tespiti.py output/plan2_plan.json --olcek_sec
-    python src/oda_tespiti.py output/plan2_plan.json --olcek 53.5
-"""
 import sys
 import os
 import json
@@ -26,26 +8,22 @@ import matplotlib.pyplot as plt
 
 
 def tuval_olustur(plan):
-    """Duvarları ve kapatılmış boşlukları içeren ikili tuval."""
     h, w = plan["yukseklik"], plan["genislik"]
     k = plan["duvar_kalinligi"]
     tuval = np.zeros((h, w), np.uint8)
     for d in plan["duvarlar"]:
         cv2.rectangle(tuval, (d["x"], d["y"]), (d["x"] + d["w"] - 1, d["y"] + d["h"] - 1), 255, -1)
-    # Kapı, pencere ve açıklıkları kapat: odalar birbirinden ayrılsın
     for b in plan["bosluklar"]:
         c = int(b["merkez"])
         if b["yon"] == "yatay":
             cv2.rectangle(tuval, (b["bas"], c - k // 2), (b["son"], c + k // 2), 255, -1)
         else:
             cv2.rectangle(tuval, (c - k // 2, b["bas"]), (c + k // 2, b["son"]), 255, -1)
-    # Duvar uçlarındaki küçük aralıkları kapatmak için hafif kapama işlemi
     cekirdek = cv2.getStructuringElement(cv2.MORPH_RECT, (k, k))
     return cv2.morphologyEx(tuval, cv2.MORPH_CLOSE, cekirdek)
 
 
 def odalari_bul(plan, olcek):
-    """Kapalı alanları bulur, alanlarını m² cinsinden hesaplar."""
     tuval = tuval_olustur(plan)
     serbest = cv2.bitwise_not(tuval)
     sayi, etiket, istat, merkez = cv2.connectedComponentsWithStats(serbest, connectivity=4)
@@ -54,16 +32,13 @@ def odalari_bul(plan, olcek):
     odalar = []
     for i in range(1, sayi):
         x, y, bw, bh, alan_px = istat[i]
-        # Görüntü kenarına değiyorsa: binanın dışı
         if x == 0 or y == 0 or x + bw >= w or y + bh >= h:
             continue
-        # Çok küçük alanlar: duvar aralarındaki kırıntılar
         if alan_px < (k * 4) ** 2:
             continue
         maske = (etiket == i).astype(np.uint8) * 255
         konturlar, _ = cv2.findContours(maske, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         kontur = max(konturlar, key=cv2.contourArea)
-        # Kenarları sadeleştir (Douglas-Peucker): 3D zemin için az köşeli çokgen
         cokgen = cv2.approxPolyDP(kontur, k / 2, True)[:, 0, :].tolist()
         alan_m2 = alan_px / (olcek ** 2) if olcek else None
         odalar.append({
@@ -79,7 +54,6 @@ def odalari_bul(plan, olcek):
 
 
 def olcek_sec(goruntu):
-    """Kullanıcı plan üzerinde iki noktaya tıklar ve aradaki gerçek uzunluğu girer."""
     plt.figure(figsize=(14, 10))
     plt.imshow(cv2.cvtColor(goruntu, cv2.COLOR_BGR2RGB))
     plt.title("Uzunluğunu bildiğin bir kenarın İKİ UCUNA tıkla (ör. bir odanın eni)")
@@ -100,7 +74,7 @@ def ciz(goruntu, odalar, etiket):
     rng = np.random.default_rng(3)
     for oda in odalar:
         renk = rng.integers(80, 230, 3).tolist()
-        oda["renk"] = "#%02x%02x%02x" % (renk[2], renk[1], renk[0])   # BGR -> HTML rengi
+        oda["renk"] = "#%02x%02x%02x" % (renk[2], renk[1], renk[0])
         no_maske = np.zeros(etiket.shape, np.uint8)
         cv2.fillPoly(no_maske, [np.array(oda["cokgen"], np.int32)], 255)
         renkli[no_maske > 0] = (0.45 * renkli[no_maske > 0] + 0.55 * np.array(renk)).astype(np.uint8)

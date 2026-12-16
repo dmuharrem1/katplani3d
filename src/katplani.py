@@ -1,13 +1,3 @@
-"""
-Kat planı → 3D: tüm işlem hattı tek fonksiyonda.
-
-Hem komut satırından hem de web arayüzünden (app.py) kullanılır.
-Her aşamanın ara sonuçlarını (görseller, sayılar) döndürür.
-
-Komut satırı:
-    python src/katplani.py data/plan2.webp                # ölçek kapılardan otomatik tahmin edilir
-    python src/katplani.py data/plan2.webp --olcek 52.8   # ölçek elle verilir
-"""
 import os
 import sys
 import json
@@ -24,30 +14,22 @@ from vektorlestirme import (egiklik_duzelt, duvarlari_ayir, kutulara_cevir, duva
 from oda_tespiti import odalari_bul, ciz as oda_ciz
 from model3d import sahne_olustur, obj_yaz
 
-STANDART_KAPI_M = 0.80   # iç kapıların tipik net geçiş genişliği (metre)
+STANDART_KAPI_M = 0.80
 
 
-def otomatik_olcek(bosluklar):
-    """Ölçeği (piksel/metre) bulunan kapıların genişliğinden tahmin eder.
-    İç kapılar neredeyse her zaman 80-90 cm olduğu için kapı genişliklerinin
-    ortancası ≈ 0,80 m kabul edilir. Kapı sanılan geniş pencereleri elemek için
-    ortancanın 1,4 katından geniş olanlar hesaba katılmaz.
-    Döndürür: (ölçek, kullanılan kapı sayısı) ya da (None, 0)."""
+STANDART_DUVAR_M = 0.15
+
+
+def otomatik_olcek(bosluklar, kalinlik):
     genislikler = sorted(b["son"] - b["bas"] for b in bosluklar if b["tur"] == "kapi")
-    if len(genislikler) < 2:
-        return None, 0
-    ortanca = float(np.median(genislikler))
-    secilen = [g for g in genislikler if g <= ortanca * 1.4]
-    return float(np.median(secilen)) / STANDART_KAPI_M, len(secilen)
+    if genislikler:
+        ortanca = float(np.median(genislikler))
+        secilen = [g for g in genislikler if g <= ortanca * 1.4]
+        return float(np.median(secilen)) / STANDART_KAPI_M, "kapi", len(secilen)
+    return kalinlik / STANDART_DUVAR_M, "duvar", 0
 
 
 def analiz_et(goruntu, olcek=None, ad="plan", yukseklikler=None):
-    """Bir kat planı görüntüsünü baştan sona işler.
-
-    goruntu : OpenCV BGR görüntüsü
-    olcek   : 1 metre kaç piksel; None ise kapılardan otomatik tahmin edilir
-    yukseklikler : 3D için {"duvar_y", "kapi_y", "denizlik", "pencere_ust"} (metre), isteğe bağlı
-    Döndürür: her aşamanın sonuçlarını ve sürelerini içeren sözlük."""
     s = {"sureler": {}}
     t = time.perf_counter()
 
@@ -57,12 +39,10 @@ def analiz_et(goruntu, olcek=None, ad="plan", yukseklikler=None):
         s["sureler"][asama] = simdi - t
         t = simdi
 
-    # 0) Eğiklik düzeltme
     goruntu, aci = egiklik_duzelt(goruntu)
     s["egiklik"] = aci
     s["orijinal"] = goruntu
 
-    # 1) Ön işleme ve duvar maskesi
     gri, ikili = on_isleme(goruntu)
     kalinlik = duvar_kalinligi_tahmin(ikili)
     maske = duvar_maskesi(ikili, kalinlik)
@@ -70,7 +50,6 @@ def analiz_et(goruntu, olcek=None, ad="plan", yukseklikler=None):
              renkli_plan=bool((cv2.threshold(gri, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)[1] > 0).mean() > 0.20))
     sure("Ön işleme")
 
-    # 2) Vektörleştirme, kapı/pencere tespiti
     yatay, dikey, kalan = duvarlari_ayir(maske, kalinlik)
     min_alan = kalinlik * kalinlik // 2
     kutular = (kutulara_cevir(yatay, "yatay", min_alan) + kutulara_cevir(dikey, "dikey", min_alan)
@@ -96,12 +75,12 @@ def analiz_et(goruntu, olcek=None, ad="plan", yukseklikler=None):
             "duvar_kalinligi": kalinlik, "egiklik_duzeltme": aci,
             "duvarlar": kutular, "bosluklar": bosluklar}
 
-    # Ölçek: verilmediyse kapılardan tahmin et
-    s["olcek_otomatik"], s["olcek_kapi_sayisi"] = otomatik_olcek(bosluklar)
+    s["olcek_otomatik"], s["olcek_kaynak"], s["olcek_kapi_sayisi"] = otomatik_olcek(bosluklar, kalinlik)
+    if olcek:
+        s["olcek_kaynak"] = "elle"
     olcek = olcek or s["olcek_otomatik"]
     s["olcek"] = olcek
 
-    # 3) Oda tespiti ve alan hesabı
     odalar, etiket = odalari_bul(plan, olcek)
     plan["olcek"] = olcek
     plan["odalar"] = odalar
@@ -109,7 +88,6 @@ def analiz_et(goruntu, olcek=None, ad="plan", yukseklikler=None):
     s["oda_gorseli"] = oda_ciz(goruntu, odalar, etiket)
     sure("Odalar")
 
-    # 4) 3D sahne
     s["plan"] = plan
     s["sahne"] = sahne_olustur(plan, olcek, **(yukseklikler or {})) if olcek else None
     sure("3D model")
@@ -117,7 +95,6 @@ def analiz_et(goruntu, olcek=None, ad="plan", yukseklikler=None):
 
 
 def goruntuleyici_html(sahne):
-    """3D sahne verisini görüntüleyici şablonuna yerleştirir."""
     yol = os.path.join(os.path.dirname(os.path.abspath(__file__)), "goruntuleyici.html")
     with open(yol, encoding="utf-8") as f:
         return f.read().replace("/*SAHNE_VERISI*/null", json.dumps(sahne, ensure_ascii=False))
@@ -140,7 +117,8 @@ def main():
     print(f"Duvar kalınlığı: {s['kalinlik']} px, duvar parçası: {s['duvar_sayisi']}")
     print("Kapı: {kapi}, Pencere: {pencere}, Açıklık: {aciklik}".format(**s["sayilar"]))
     if s["olcek"]:
-        kaynak = "elle verildi" if a.olcek else f"{s['olcek_kapi_sayisi']} kapıdan tahmin edildi"
+        kaynak = {"elle": "elle verildi", "kapi": f"{s['olcek_kapi_sayisi']} kapıdan tahmin edildi",
+                  "duvar": "duvar kalınlığından tahmin edildi"}[s["olcek_kaynak"]]
         print(f"Ölçek: 1 m = {s['olcek']:.1f} px ({kaynak})")
         print(f"{len(s['odalar'])} oda, toplam {sum(o['alan_m2'] for o in s['odalar']):.1f} m²")
     else:
