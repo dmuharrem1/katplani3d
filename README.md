@@ -8,7 +8,6 @@ Bir dairenin 2D kat planı görüntüsünü okuyup tarayıcıda gezilebilen bir 
 
 - Plandaki **duvarları, kapıları, pencereleri ve odaları** bulur.
 - Oda alanlarını **metrekare** olarak hesaplar.
-- **Telefonla çekilmiş** bir plan fotoğrafını düzeltip okuyabilir.
 - Plandaki **oda adlarını ve ölçü yazılarını** okur (OCR).
 - Yanlış bulunan duvar veya kapıyı **elle düzeltmeye** izin verir.
 - Odalara otomatik **mobilya** yerleştirir ve **3D model** üretir.
@@ -43,13 +42,12 @@ Program bir şeyi yanlış bulursa **Düzenle** sekmesinden duvar ekleyip silebi
 
 | Adım | Ne yapılıyor | Kullanılan yöntemler |
 |---|---|---|
-| 1. Fotoğraf düzeltme | Kâğıt bulunur, düzleştirilir, gölge silinir | Canny, kontur, perspektif dönüşümü, CLAHE |
-| 2. Eşikleme | Koyu çizgiler arka plandan ayrılır | Otsu, Hough ile eğiklik düzeltme |
-| 3. Duvar maskesi | Yazılar ve ince çizgiler silinir, duvarlar kalır | Mesafe dönüşümü, morfolojik açma |
-| 4. Kapı ve pencere | Duvar boşluklarında kapı yayı ve pencere çizgileri aranır | Yay örnekleme, çizgi profili |
-| 5. Odalar | Kapalı alanlar bulunur, alanları hesaplanır | Bağlı bileşen analizi |
-| 6. Metin okuma | Oda adları ve ölçüler okunur, ölçek bulunur | Tesseract OCR |
-| 7. 3D model | Duvarlar yükseltilir, kapı, pencere ve mobilya eklenir | three.js |
+| 1. Eşikleme | Koyu çizgiler arka plandan ayrılır | Otsu, Hough ile eğiklik düzeltme |
+| 2. Duvar maskesi | Yazılar ve ince çizgiler silinir, duvarlar kalır | Mesafe dönüşümü, morfolojik açma |
+| 3. Kapı ve pencere | Duvar boşluklarında kapı yayı ve pencere çizgileri aranır | Yay örnekleme, çizgi profili |
+| 4. Odalar | Kapalı alanlar bulunur, alanları hesaplanır | Bağlı bileşen analizi |
+| 5. Metin okuma | Oda adları ve ölçüler okunur, ölçek bulunur | Tesseract OCR |
+| 6. 3D model | Duvarlar yükseltilir, kapı, pencere ve mobilya eklenir | three.js |
 
 ## Sonuçlar
 
@@ -66,8 +64,6 @@ Hesaplanan oda alanları plandaki ölçülerle neredeyse aynı çıkıyor:
 | plan3 · Master Bedroom | 12,96 m² | 13,05 m² | %0,7 |
 | plan3 · Bedroom 1 | 10,24 m² | 10,27 m² | %0,3 |
 | plan2 · Master Bed | 19,80 m² | 19,73 m² | %0,4 |
-
-Telefon fotoğrafında düzeltme kapalıyken 85 kapı (yanlış) bulunurken, düzeltme açıkken temiz planla aynı sonuç (7 kapı) elde edildi.
 
 ## Sınırlamalar
 
