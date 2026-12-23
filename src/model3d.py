@@ -92,6 +92,7 @@ def sahne_olustur(plan, olcek, duvar_y=DUVAR_YUKSEKLIGI, kapi_y=KAPI_YUKSEKLIGI,
     zeminler = []
     for o in plan.get("odalar", []):
         zeminler.append({
+            "ad": o.get("ad"),
             "no": o["no"],
             "alan": o["alan_m2"],
             "noktalar": [[round(m(px - x0), 3), round(m(py - y0), 3)] for px, py in o["cokgen"]],

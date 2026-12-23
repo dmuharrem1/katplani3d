@@ -6,6 +6,7 @@ import tempfile
 import threading
 import webbrowser
 import traceback
+import uuid
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs, unquote
 
@@ -14,7 +15,7 @@ import numpy as np
 
 KOK = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(KOK, "src"))
-from katplani import analiz_et, goruntuleyici_html
+from katplani import analiz_et, yeniden_olustur, goruntuleyici_html
 from model3d import obj_yaz
 
 WEB = os.path.join(KOK, "web")
@@ -23,6 +24,8 @@ MALZEMELER = ("parke", "fayans", "siva", "ahsap")
 DATA = os.path.join(KOK, "data")
 GORSEL_UZANTI = (".png", ".jpg", ".jpeg", ".webp")
 PORT = 8000
+OTURUMLAR = {}
+OTURUM_KILIDI = threading.Lock()
 
 
 def veri_uri(goruntu, en=1600, kalite=88):
@@ -97,15 +100,45 @@ def analiz_yaniti(bayt, ad, q):
     elle_olcek = sayi(q, "olcek")
     yukseklikler = {k: v for k in ("duvar_y", "kapi_y", "denizlik", "pencere_ust")
                     if (v := sayi(q, k)) is not None}
-    s = analiz_et(goruntu, elle_olcek, ad, yukseklikler)
+    foto = q.get("foto", ["oto"])[0]
+    s = analiz_et(goruntu, elle_olcek, ad, yukseklikler, foto if foto in ("oto", "acik", "kapali") else "oto")
+    return yanit_olustur(s, ad, oturum_ac(s, yukseklikler))
 
-    odalar = [{k: o.get(k) for k in ("no", "alan_m2", "alan_px", "en_m", "boy_m", "renk")} for o in s["odalar"]]
+
+def oturum_ac(s, yukseklikler):
+    anahtar = uuid.uuid4().hex
+    with OTURUM_KILIDI:
+        OTURUMLAR[anahtar] = {"s": s, "yukseklikler": yukseklikler}
+        while len(OTURUMLAR) > 8:
+            OTURUMLAR.pop(next(iter(OTURUMLAR)))
+    return anahtar
+
+
+def duzenleme_yaniti(veri):
+    with OTURUM_KILIDI:
+        oturum = OTURUMLAR.get(str(veri.get("oturum", "")))
+    if not oturum:
+        raise ValueError("Bu planın oturumu sona ermiş. Planı yeniden yükleyip tekrar deneyin.")
+    try:
+        duvarlar, bosluklar = list(veri["duvarlar"]), list(veri["bosluklar"])
+    except (KeyError, TypeError):
+        raise ValueError("Düzenleme verisi eksik.")
+    s = yeniden_olustur(oturum["s"], duvarlar, bosluklar, oturum["yukseklikler"])
+    return yanit_olustur(s, s["plan"]["kaynak"], veri["oturum"], duzeltildi=True)
+
+
+def yanit_olustur(s, ad, oturum, duzeltildi=False):
+    odalar = [{k: o.get(k) for k in ("no", "alan_m2", "alan_px", "en_m", "boy_m", "renk", "ad", "tur")} for o in s["odalar"]]
     return {
         "ad": ad,
+        "oturum": oturum,
+        "duzeltildi": duzeltildi,
         "boyut": [int(s["orijinal"].shape[1]), int(s["orijinal"].shape[0])],
         "sureler": {k: round(v * 1000, 1) for k, v in s["sureler"].items()},
         "kalinlik": s["kalinlik"],
         "egiklik": round(s["egiklik"], 2),
+        "foto": bool(s["foto"]["uygulandi"]),
+        "ocr_var": bool(s["ocr"]["var"]),
         "renkli_plan": s["renkli_plan"],
         "sayilar": s["sayilar"],
         "duvar_sayisi": s["duvar_sayisi"],
@@ -115,6 +148,9 @@ def analiz_yaniti(bayt, ad, q):
         "odalar": odalar,
         "toplam_alan": round(sum(o["alan_m2"] or 0 for o in odalar), 2),
         "gorseller": {
+            **({"foto_kagit": veri_uri(s["foto"]["kagit"]), "foto_temiz": veri_uri(s["foto"]["temiz"])}
+               if s["foto"]["uygulandi"] else {}),
+            **({"ocr": veri_uri(s["ocr"]["gorsel"])} if s["ocr"].get("gorsel") is not None else {}),
             "orijinal": veri_uri(s["orijinal"]),
             "ikili": veri_uri(255 - s["ikili"]),
             "maske": veri_uri(255 - s["maske"]),
@@ -176,13 +212,19 @@ class Isleyici(BaseHTTPRequestHandler):
 
     def do_POST(self):
         u = urlparse(self.path)
-        if u.path != "/api/analiz":
+        if u.path not in ("/api/analiz", "/api/duzenle"):
             return self.gonder(404, {"hata": "Bulunamadı"})
         try:
             uzunluk = int(self.headers.get("Content-Length", 0))
             if uzunluk <= 0 or uzunluk > 40 * 1024 * 1024:
                 return self.gonder(400, {"hata": "Dosya boş ya da çok büyük (en fazla 40 MB)."})
             bayt = self.rfile.read(uzunluk)
+            if u.path == "/api/duzenle":
+                try:
+                    veri = json.loads(bayt.decode("utf-8"))
+                except ValueError:
+                    raise ValueError("Düzenleme verisi okunamadı.")
+                return self.gonder(200, duzenleme_yaniti(veri))
             ad = unquote(self.headers.get("X-Dosya-Adi", "plan.png"))
             self.gonder(200, analiz_yaniti(bayt, ad, parse_qs(u.query)))
         except ValueError as hata:

@@ -101,7 +101,7 @@ nav .baglar a:hover{color:#fff}
 .baslik h2{font-size:clamp(26px,3vw,36px);letter-spacing:-.025em;line-height:1.1;margin:0}
 .baslik .alt{color:var(--soluk);font-size:14.5px;margin-top:6px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .etiket{background:var(--acik);color:var(--vurgu);border-radius:20px;padding:3px 10px;font-size:12.5px;font-weight:600}
-.hat{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;background:var(--yuzey);border:1px solid var(--cizgi);border-radius:var(--r);overflow:hidden;margin-bottom:16px;box-shadow:var(--golge)}
+.hat{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0;background:var(--yuzey);border:1px solid var(--cizgi);border-radius:var(--r);overflow:hidden;margin-bottom:16px;box-shadow:var(--golge)}
 .adim{padding:14px 16px;border-right:1px solid var(--cizgi);position:relative;opacity:.35;transition:opacity .35s}
 .adim:last-child{border-right:0}
 .adim.bitti{opacity:1}
@@ -133,7 +133,7 @@ nav .baglar a:hover{color:#fff}
       </div>
       <button class="dugme ikincil" id="ayarAc">
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 4h7M13 4h1M2 12h1M7 12h7"/><circle cx="11" cy="4" r="2"/><circle cx="5" cy="12" r="2"/></svg>
-        Ölçek ve yükseklikler</button>
+        Ayarlar</button>
     </div>
     <div class="hat" id="hat"></div>
     <div class="kartlar" id="kartlar"></div>
@@ -183,6 +183,36 @@ tfoot td{font-weight:700;border-bottom:0}
 .indir button:hover{border-color:var(--vurgu);transform:translateY(-1px)}
 .indir button b{font-weight:600}.indir button span{color:var(--soluk);font-size:13px}
 @media (max-width:800px){.asamalar,.odalar,.indir{grid-template-columns:1fr}}
+.dz{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:16px;align-items:start}
+.dz-sahne{padding:16px}
+.dz-ust{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.dz-ust .sekme{margin:0}
+.dz-gecmis{display:flex;gap:8px}
+.dz-gecmis .dugme{padding:8px 14px;min-height:40px;font-size:14px}
+.dugme:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.dz-ipucu{color:var(--soluk);font-size:13.5px;margin:12px 0;min-height:20px}
+.dz-cerceve{text-align:center;background:#fafaf7;border:1px solid var(--cizgi);border-radius:12px;padding:10px;overflow:auto}
+.dz-tuval{position:relative;display:inline-block;vertical-align:top;line-height:0}
+.dz-tuval img{display:block;max-width:100%;max-height:72vh;user-select:none;-webkit-user-drag:none;opacity:.75}
+.dz-tuval svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.dz-tuval svg.sec{cursor:default}
+.dz-tuval svg [data-t]{cursor:pointer}
+.dz-yan{padding:18px;position:sticky;top:16px}
+.dz-yan h3{font-size:15px;margin:0 0 10px}
+#dzSecim{min-height:96px}
+#dzSecim .bilgi{font-weight:600;margin-bottom:10px}
+#dzSecim .bilgi span{display:block;color:var(--soluk);font-weight:400;font-size:13px}
+#dzSecim .dugmeler{display:flex;flex-wrap:wrap;gap:6px}
+#dzSecim .dugmeler button{border:1px solid var(--cizgi);background:var(--yuzey);border-radius:10px;padding:7px 11px;min-height:36px;cursor:pointer;font-size:13.5px;font-weight:600}
+#dzSecim .dugmeler button:hover{border-color:var(--vurgu)}
+#dzSecim .dugmeler button.tehlike{color:#b42318}
+#dzSecim .dugmeler button[aria-pressed=true]{background:var(--acik);border-color:var(--vurgu);color:var(--vurgu)}
+#dzSecim p{color:var(--soluk);font-size:13.5px;margin:0}
+.dz-ozet{border-top:1px solid var(--cizgi);margin:14px 0;padding-top:12px;font-size:13.5px;color:var(--soluk)}
+.dz-ozet b{color:var(--murekkep)}
+#dzUygula{width:100%;justify-content:center}
+.dz-not{font-size:12.5px;color:var(--soluk);margin:10px 0 0}
+@media (max-width:900px){.dz{grid-template-columns:1fr}.dz-yan{position:static}}
 </style>
 <section id="detay">
   <div class="kap">
@@ -190,6 +220,7 @@ tfoot td{font-weight:700;border-bottom:0}
       <button role="tab" aria-selected="true" data-p="pKars">Karşılaştır</button>
       <button role="tab" aria-selected="false" data-p="pAsama">Aşamalar</button>
       <button role="tab" aria-selected="false" data-p="pOda">Odalar</button>
+      <button role="tab" aria-selected="false" data-p="pDuzen">Düzenle</button>
       <button role="tab" aria-selected="false" data-p="pIndir">İndir</button>
     </div>
 
@@ -222,6 +253,38 @@ tfoot td{font-weight:700;border-bottom:0}
       <div class="odalar">
         <div class="yuzey res"><img id="odaGorsel" alt="Bulunan odalar"></div>
         <div class="yuzey" id="odaTablo"></div>
+      </div>
+    </div>
+
+    <div class="panel" id="pDuzen">
+      <div class="dz">
+        <div class="yuzey dz-sahne">
+          <div class="dz-ust">
+            <div class="sekme" id="dzArac">
+              <button aria-selected="true" data-a="sec">Seç / taşı</button>
+              <button aria-selected="false" data-a="duvar">Duvar çiz</button>
+              <button aria-selected="false" data-a="kapi">Kapı ekle</button>
+              <button aria-selected="false" data-a="pencere">Pencere ekle</button>
+              <button aria-selected="false" data-a="aciklik">Açıklık ekle</button>
+            </div>
+            <div class="dz-gecmis">
+              <button class="dugme ikincil" id="dzGeri" disabled>Geri al</button>
+              <button class="dugme ikincil" id="dzSifirla" disabled>Sıfırla</button>
+            </div>
+          </div>
+          <p class="dz-ipucu" id="dzIpucu"></p>
+          <div class="dz-cerceve"><div class="dz-tuval" id="dzTuval">
+            <img id="dzResim" alt="Düzenlenen plan">
+            <svg id="dzSvg" preserveAspectRatio="none" aria-label="Düzenleme katmanı"></svg>
+          </div></div>
+        </div>
+        <aside class="yuzey dz-yan">
+          <h3>Seçili öğe</h3>
+          <div id="dzSecim"></div>
+          <div class="dz-ozet" id="dzOzet"></div>
+          <button class="dugme" id="dzUygula" disabled>Uygula, odaları ve 3D'yi güncelle</button>
+          <p class="dz-not">Düzeltmeler orijinal görüntüyü değiştirmez. Odalar, alanlar ve 3D model düzeltilmiş plandan yeniden hesaplanır.</p>
+        </aside>
       </div>
     </div>
 
@@ -277,9 +340,16 @@ footer{padding:26px 0;color:var(--soluk);font-size:13.5px;border-top:1px solid v
 </style>
 <div class="perde" id="perde"></div>
 <aside class="cekmece" id="cekmece" aria-label="Ayarlar">
-  <h3>Ölçek ve yükseklikler</h3>
+  <h3>Ayarlar</h3>
   <p class="not">Değişiklikler "Uygula"ya basınca plana yeniden uygulanır.</p>
   <div class="alan">
+    <label>Fotoğraf düzeltme</label>
+    <div class="sekme" id="fotoModu" style="margin-bottom:6px">
+      <button aria-selected="true" data-m="oto">Otomatik</button>
+      <button aria-selected="false" data-m="acik">Açık</button>
+      <button aria-selected="false" data-m="kapali">Kapalı</button>
+    </div>
+    <p class="not" style="margin:0 0 14px">Telefonla çekilmiş kâğıt planlarda kâğıdı bulur, perspektifi ve gölgeyi düzeltir.</p>
     <label>Ölçek</label>
     <div class="sekme" id="olcekModu">
       <button aria-selected="true" data-m="oto">Otomatik</button>
@@ -328,6 +398,8 @@ footer{padding:26px 0;color:var(--soluk);font-size:13.5px;border-top:1px solid v
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const sayi = (v, b = 1) => Number(v).toLocaleString("tr-TR", {minimumFractionDigits: b, maximumFractionDigits: b});
+const TUR_ADI = { salon: "Salon", yatak: "Yatak odası", mutfak: "Mutfak", yemek: "Yemek alanı", banyo: "Banyo", wc: "WC",
+  koridor: "Hol / koridor", dolap: "Dolap / kiler", balkon: "Balkon / teras", calisma: "Çalışma odası", merdiven: "Merdiven", oda: "Oda" };
 let dosya = null, dosyaAdi = "", sonuc = null, olcekModu = "oto";
 
 const izo = (x, y, z = 0) => [260 + (x - y) * 0.866 * 2.4, 150 + (x + y) * 0.5 * 2.4 - z * 2.4];
@@ -369,6 +441,7 @@ async function analizEt() {
   let i = 0; const zam = setInterval(() => $("yukleniyorMetin").textContent = mesajlar[i++ % mesajlar.length], 450);
   const q = new URLSearchParams();
   if (olcekModu === "elle") q.set("olcek", $("olcek").value);
+  q.set("foto", fotoModu);
   ["duvar_y", "kapi_y", "denizlik", "pencere_ust"].forEach(k => q.set(k, $(k).value));
   try {
     const r = await fetch("/api/analiz?" + q, {method: "POST", body: dosya, headers: {"X-Dosya-Adi": encodeURIComponent(dosyaAdi)}});
@@ -382,10 +455,13 @@ async function analizEt() {
 function goster(v) {
   $("sonuc").classList.add("acik"); $("detay").classList.add("acik");
   $("sonucBaslik").textContent = v.ad.replace(/\.[^.]+$/, "");
-  const kaynakMetni = { elle: "elle", kapi: v.olcek_kapi_sayisi + " kapıdan tahmin", duvar: "duvar kalınlığından tahmin" }[v.olcek_kaynak] || "";
+  const kaynakMetni = { elle: "elle", kapi: v.olcek_kapi_sayisi + " kapıdan tahmin", duvar: "duvar kalınlığından tahmin",
+                        yazi: "plandaki " + v.olcek_kapi_sayisi + " ölçü yazısından okundu" }[v.olcek_kaynak] || "";
   const olc = v.olcek ? `1 m = ${sayi(v.olcek)} px (${kaynakMetni})` : "ölçek yok";
   $("sonucAlt").innerHTML = `<span>${v.boyut[0]}×${v.boyut[1]} px</span><span>·</span><span>${esc(olc)}</span>` +
     (v.renkli_plan ? `<span class="etiket">Renkli plan algılandı</span>` : "") +
+    (v.foto ? `<span class="etiket">Fotoğraf düzeltildi</span>` : "") +
+    (v.duzeltildi ? `<span class="etiket">Elle düzeltildi</span>` : "") +
     (v.egiklik ? `<span class="etiket">${sayi(Math.abs(v.egiklik))}° eğiklik düzeltildi</span>` : "");
 
   const adimlar = [["Yükleme", "hazır"], ...Object.entries(v.sureler).map(([a, ms]) => [a, ms < 1 ? "<1 ms" : Math.round(ms) + " ms"])];
@@ -396,7 +472,7 @@ function goster(v) {
   const kartlar = [
     ["ana", v.olcek ? sayi(v.toplam_alan, 1) + " m²" : "–", "toplam oda alanı"],
     ["", v.odalar.length, "oda"], ["", v.sayilar.kapi, "kapı"], ["", v.sayilar.pencere, "pencere"],
-    ["", v.kalinlik + " px", "duvar kalınlığı"], ["", sure < 1000 ? Math.round(sure) + " ms" : sayi(sure / 1000, 2) + " sn", "işlem süresi"],
+    ["", v.kalinlik + " px", "duvar kalınlığı"], ["", sure < 999.5 ? Math.round(sure) + " ms" : sayi(sure / 1000, 2) + " sn", "işlem süresi"],
   ];
   $("kartlar").innerHTML = kartlar.map(([c, d, e]) => `<div class="kart ${c}"><b>${esc(d)}</b><span>${esc(e)}</span></div>`).join("");
 
@@ -407,15 +483,21 @@ function goster(v) {
     $("tamEkran").onclick = () => { try { $("iframe3d").requestFullscreen(); } catch (e) {} };
     $("yeniSekme").onclick = () => window.open(URL.createObjectURL(new Blob([v.goruntuleyici], {type: "text/html"})), "_blank");
   } else {
-    $("izleyici").innerHTML = `<div class="bos3d">3D model için ölçek gerekli.<br>Sağ üstteki "Ölçek ve yükseklikler"den elle bir ölçek gir.</div>`;
+    $("izleyici").innerHTML = `<div class="bos3d">3D model için ölçek gerekli.<br>Sağ üstteki "Ayarlar"dan elle bir ölçek gir.</div>`;
   }
 
   $("karsAlt").src = v.gorseller.orijinal; katmanSec(document.querySelector("#katman [aria-selected=true]").dataset.k);
 
   const asamalar = [
+    ...(v.foto ? [
+      ["foto_kagit", "Fotoğraf · Kâğıt bulundu", "Parlak kâğıt bölgesi ve kenarlar ayrılır, en büyük dörtgenin köşeleri bulunur.", ["Otsu", "Canny", "Morfolojik kapama", "Kontur ve Douglas–Peucker"]],
+      ["foto_temiz", "Fotoğraf · Perspektif ve ışık", "Kâğıt dikdörtgene düzlenir; gölge, arka plan ışığına bölünerek silinir.", ["Perspektif dönüşümü", "Arka plan bölme", "CLAHE", "Medyan filtre"]],
+    ] : []),
     ["orijinal", "1 · Orijinal plan", "Yüklenen görüntü; gerekiyorsa eğikliği düzeltilmiş hali.", ["Hough dönüşümü"]],
     ["ikili", "2 · Eşikleme", "Koyu çizgiler ayrılır. Renkli planlarda yalnızca en koyu ton alınır.", ["Otsu", "Histogram tepesi"]],
     ["maske", "3 · Duvar maskesi", `Kalınlığı ${v.kalinlik} px'ten ince her şey silinir.`, ["Mesafe dönüşümü", "Morfolojik açma"]],
+    ...(v.gorseller.ocr ? [["ocr", "Metin tanıma (OCR)", "Yeşil: oda adları · Turuncu: ölçeği belirleyen ölçüler · Mavi: okunan ama tutarsız bulunan ölçüler.",
+      ["Tesseract", "Duvarları silerek temizleme", "Düzenli ifadeler", "Tutarlılık kontrolü"]]] : []),
     ["vektorler", "4 · Duvarlar, kapılar, pencereler", `${v.duvar_sayisi} duvar parçası, ${v.sayilar.kapi} kapı, ${v.sayilar.pencere} pencere.`, ["Yönlü yapılandırma elemanı", "Yay örnekleme", "Işın izleme"]],
   ];
   $("asamalar").innerHTML = asamalar.map(([k, b, a, t]) => `<div class="asama"><div class="res"><img src="${v.gorseller[k]}" alt="${esc(b)}"></div>
@@ -426,11 +508,13 @@ function goster(v) {
   const enBuyuk = odalar.length ? odalar[0].alan_px : 1;
   const renk = r => /^#[0-9a-f]{6}$/i.test(r || "") ? r : "#ccc";
   $("odaTablo").innerHTML = odalar.length ? `<table><thead><tr><th>Oda</th><th>Alan</th><th>En × Boy</th></tr></thead><tbody>` +
-    odalar.map(o => `<tr><td><span class="rk" style="background:${renk(o.renk)}"></span>Oda ${esc(o.no)}</td>
+    odalar.map(o => `<tr><td><span class="rk" style="background:${renk(o.renk)}"></span>${o.ad ? esc(o.ad) : "Oda " + esc(o.no)}${o.tur ? `<div style="color:var(--soluk);font-size:12.5px;padding-left:21px">${esc(TUR_ADI[o.tur] || "")}</div>` : ""}</td>
       <td><b>${v.olcek ? sayi(o.alan_m2, 1) + " m²" : esc(o.alan_px) + " px"}</b><div class="cubuk"><i style="width:${(o.alan_px / enBuyuk * 100).toFixed(1)}%;background:${renk(o.renk)}"></i></div></td>
       <td>${v.olcek ? sayi(o.en_m, 2) + " × " + sayi(o.boy_m, 2) + " m" : "–"}</td></tr>`).join("") +
     `</tbody>${v.olcek ? `<tfoot><tr><td>Toplam</td><td>${sayi(v.toplam_alan, 1)} m²</td><td></td></tr></tfoot>` : ""}</table>`
     : `<p style="color:var(--soluk);margin:0">Kapalı oda bulunamadı.</p>`;
+  if (!v.ocr_var) $("odaTablo").insertAdjacentHTML("beforeend",
+    `<p style="color:var(--soluk);font-size:13px;margin:14px 0 0">Oda adlarını ve ölçü yazılarını okumak için Tesseract OCR kurulmalı (README'ye bakın).</p>`);
 
   const taban = v.ad.replace(/\.[^.]+$/, "");
   const indirmeler = [
@@ -444,7 +528,8 @@ function goster(v) {
   $("indir").innerHTML = indirmeler.map(([k, b, a], i) => `<button data-i="${i}"><b>${esc(b)}</b><span>${esc(a)}</span></button>`).join("");
   $("indir").querySelectorAll("button").forEach(b => b.onclick = indirmeler[b.dataset.i][3]);
 
-  $("sonuc").scrollIntoView({behavior: "smooth"});
+  duzenleyiciYukle(v);
+  if (!v.duzeltildi) $("sonuc").scrollIntoView({behavior: "smooth"});
 }
 
 function indirUri(uri, ad) { const a = document.createElement("a"); a.href = uri; a.download = ad; a.click(); }
@@ -458,6 +543,8 @@ function sekmeGrubu(kapsayici, secince) {
 }
 sekmeGrubu($("sekmeler"), b => document.querySelectorAll(".panel").forEach(p => p.classList.toggle("acik", p.id === b.dataset.p)));
 sekmeGrubu($("katman"), b => katmanSec(b.dataset.k));
+let fotoModu = "oto";
+sekmeGrubu($("fotoModu"), b => { fotoModu = b.dataset.m; });
 sekmeGrubu($("olcekModu"), b => { olcekModu = b.dataset.m; $("elleAlan").style.display = olcekModu === "elle" ? "" : "none"; });
 function katmanSec(k) { if (sonuc) $("karsUstImg").src = sonuc.gorseller[k]; }
 
@@ -521,6 +608,271 @@ $("olcumUygula").onclick = () => {
   $("olcum").classList.remove("acik");
   bildir(`Ölçek: 1 m = ${sayi(px / m)} piksel. Plan yeniden işleniyor…`);
   analizEt();
+};
+
+const DZ = {plan: null, ilk: null, gecmis: [], arac: "sec", secili: null, k: 10, W: 0, H: 0, oturum: null, surukle: null, cizim: null};
+const DZ_RENK = {yatay: "#dc2828", dikey: "#283cdc", diger: "#6b6b6b", kapi: "#00aa00", pencere: "#ff8c00", aciklik: "#c800c8"};
+const DZ_AD = {kapi: "Kapı", pencere: "Pencere", aciklik: "Açıklık"};
+const DZ_IPUCU = {
+  sec: "Bir duvara ya da açıklığa tıkla. Duvarı sürükleyerek taşıyabilirsin. Sil tuşu siler, Ctrl+Z geri alır.",
+  duvar: "Duvarın bir ucundan diğer ucuna sürükle. Uçlar yakındaki duvarlara kendiliğinden yapışır.",
+  kapi: "Bir duvarın üzerinde, kapının olacağı yer boyunca sürükle. Tıklarsan standart genişlikte kapı eklenir.",
+  pencere: "Bir duvarın üzerinde, pencerenin olacağı yer boyunca sürükle. Tıklarsan standart genişlikte pencere eklenir.",
+  aciklik: "Bir duvarın üzerinde, açıklığın olacağı yer boyunca sürükle.",
+};
+const dzSvg = $("dzSvg");
+const kopya = o => JSON.parse(JSON.stringify(o));
+const yuvarla = Math.round;
+
+function duzenleyiciYukle(v) {
+  DZ.plan = {duvarlar: kopya(v.plan.duvarlar), bosluklar: kopya(v.plan.bosluklar)};
+  DZ.ilk = kopya(DZ.plan);
+  DZ.k = v.plan.duvar_kalinligi; DZ.W = v.boyut[0]; DZ.H = v.boyut[1]; DZ.oturum = v.oturum;
+  DZ.gecmis = []; DZ.secili = null; DZ.surukle = DZ.cizim = null;
+  $("dzResim").src = v.gorseller.orijinal;
+  dzSvg.setAttribute("viewBox", `0 0 ${DZ.W} ${DZ.H}`);
+  dzYenile();
+}
+
+function metre(px) {
+  return sonuc && sonuc.olcek ? sayi(px / sonuc.olcek, 2) + " m" : yuvarla(px) + " px";
+}
+
+function bosKutu(b) {
+  const t = DZ.k / 2 + 2;
+  return b.yon === "yatay" ? {x: b.bas, y: b.merkez - t, w: b.son - b.bas, h: 2 * t}
+                           : {x: b.merkez - t, y: b.bas, w: 2 * t, h: b.son - b.bas};
+}
+
+function kapiYolu(b) {
+  const k = DZ.k, L = b.son - b.bas, yatay = b.yon === "yatay";
+  const kanatlar = b.mentese === "iki" ? [[b.bas, 1, L / 2], [b.son, -1, L / 2]]
+                 : [[b.mentese === "son" ? b.son : b.bas, b.mentese === "son" ? -1 : 1, L]];
+  const yuz = b.merkez + b.acilis * k / 2;
+  return kanatlar.map(([uc, yon, l]) => {
+    const P = (u, v) => yatay ? `${u.toFixed(1)},${v.toFixed(1)}` : `${v.toFixed(1)},${u.toFixed(1)}`;
+    const acik = P(uc, yuz + b.acilis * l), kapali = P(uc + yon * l, yuz), mentese = P(uc, yuz);
+    const supurme = (yon * b.acilis > 0) === yatay ? 0 : 1;
+    return `M${mentese} L${acik} A${l.toFixed(1)},${l.toFixed(1)} 0 0 ${supurme} ${kapali}`;
+  }).join(" ");
+}
+
+function dzYenile() {
+  if (!DZ.plan) return;
+  const s = DZ.secili;
+  let h = "";
+  DZ.plan.duvarlar.forEach((d, i) => {
+    h += `<rect data-t="d" data-i="${i}" x="${d.x}" y="${d.y}" width="${d.w}" height="${d.h}" fill="${DZ_RENK[d.yon] || DZ_RENK.diger}" fill-opacity=".6"/>`;
+  });
+  DZ.plan.bosluklar.forEach((b, i) => {
+    const r = bosKutu(b), c = DZ_RENK[b.tur];
+    h += `<rect data-t="b" data-i="${i}" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="${c}" fill-opacity=".22" stroke="${c}" stroke-width="3" vector-effect="non-scaling-stroke"/>`;
+    if (b.tur === "kapi") h += `<path d="${kapiYolu(b)}" fill="none" stroke="${c}" stroke-width="2" vector-effect="non-scaling-stroke" pointer-events="none"/>`;
+  });
+  if (s) {
+    const o = s.t === "d" ? DZ.plan.duvarlar[s.i] : bosKutu(DZ.plan.bosluklar[s.i]);
+    if (o) {
+      const p = DZ.k * 0.6;
+      h += `<rect x="${o.x - p}" y="${o.y - p}" width="${o.w + 2 * p}" height="${o.h + 2 * p}" fill="none" stroke="#0e1513" stroke-width="2.5" stroke-dasharray="6 4" vector-effect="non-scaling-stroke" pointer-events="none"/>`;
+    }
+  }
+  if (DZ.cizim) {
+    const c = DZ.cizim, renk = DZ.arac === "duvar" ? "#0e1513" : DZ_RENK[DZ.arac];
+    h += `<line x1="${c.x0}" y1="${c.y0}" x2="${c.x1}" y2="${c.y1}" stroke="${renk}" stroke-width="${DZ.arac === "duvar" ? DZ.k : 4}" stroke-opacity=".7" stroke-linecap="square" ${DZ.arac === "duvar" ? "" : 'vector-effect="non-scaling-stroke"'}/>`;
+  }
+  dzSvg.innerHTML = h;
+  dzSvg.classList.toggle("sec", DZ.arac === "sec");
+  $("dzIpucu").textContent = DZ_IPUCU[DZ.arac];
+  $("dzGeri").disabled = !DZ.gecmis.length;
+  const degisti = JSON.stringify(DZ.plan) !== JSON.stringify(DZ.ilk);
+  $("dzSifirla").disabled = !degisti;
+  $("dzUygula").disabled = !degisti;
+  const say = t => DZ.plan.bosluklar.filter(b => b.tur === t).length;
+  $("dzOzet").innerHTML = `<b>${DZ.plan.duvarlar.length}</b> duvar · <b>${say("kapi")}</b> kapı · <b>${say("pencere")}</b> pencere · <b>${say("aciklik")}</b> açıklık` +
+    (degisti ? `<br><span style="color:var(--vurgu);font-weight:600">Uygulanmamış değişiklik var</span>` : "");
+  dzSecimPaneli();
+}
+
+function dzSecimPaneli() {
+  const s = DZ.secili, el = $("dzSecim");
+  if (!s) { el.innerHTML = `<p>Henüz bir şey seçilmedi. "Seç / taşı" aracıyla plandaki bir öğeye tıkla.</p>`; return; }
+  let bilgi, dugmeler;
+  if (s.t === "d") {
+    const d = DZ.plan.duvarlar[s.i];
+    bilgi = `${d.yon === "yatay" ? "Yatay" : d.yon === "dikey" ? "Dikey" : "Bağlantı"} duvar<span>${metre(Math.max(d.w, d.h))} uzunluk</span>`;
+    dugmeler = `<button data-is="sil" class="tehlike">Duvarı sil</button>`;
+  } else {
+    const b = DZ.plan.bosluklar[s.i];
+    bilgi = `${DZ_AD[b.tur]}<span>${metre(b.son - b.bas)} genişlik</span>`;
+    dugmeler = ["kapi", "pencere", "aciklik"].map(t => `<button data-is="tur" data-tur="${t}" aria-pressed="${b.tur === t}">${DZ_AD[t]}</button>`).join("") +
+      (b.tur === "kapi" ? `<button data-is="cevir">Yönü çevir</button>` : "") +
+      `<button data-is="doldur">Duvarla kapat</button><button data-is="sil" class="tehlike">Sil</button>`;
+  }
+  el.innerHTML = `<div class="bilgi">${bilgi}</div><div class="dugmeler">${dugmeler}</div>`;
+  el.querySelectorAll("button").forEach(b => b.onclick = () => dzIslem(b.dataset.is, b.dataset.tur));
+}
+
+function kaydet() {
+  DZ.gecmis.push(kopya(DZ.plan));
+  if (DZ.gecmis.length > 60) DZ.gecmis.shift();
+}
+
+function dzIslem(is, tur) {
+  const s = DZ.secili;
+  if (!s) return;
+  kaydet();
+  if (s.t === "d") {
+    if (is === "sil") { DZ.plan.duvarlar.splice(s.i, 1); DZ.secili = null; }
+  } else {
+    const b = DZ.plan.bosluklar[s.i];
+    if (is === "sil") { DZ.plan.bosluklar.splice(s.i, 1); DZ.secili = null; }
+    else if (is === "tur") {
+      b.tur = tur;
+      if (tur === "kapi") { b.mentese = b.mentese || "bas"; b.acilis = b.acilis || 1; }
+      else { delete b.mentese; delete b.acilis; }
+    } else if (is === "cevir") {
+      const durumlar = [["bas", 1], ["son", 1], ["son", -1], ["bas", -1], ["iki", 1], ["iki", -1]];
+      const i = durumlar.findIndex(([m, a]) => m === b.mentese && a === b.acilis);
+      [b.mentese, b.acilis] = durumlar[(i + 1) % durumlar.length];
+    } else if (is === "doldur") {
+      const k = DZ.k, yatay = b.yon === "yatay";
+      DZ.plan.duvarlar.push(yatay ? {x: b.bas, y: yuvarla(b.merkez - k / 2), w: b.son - b.bas, h: k, yon: "yatay"}
+                                  : {x: yuvarla(b.merkez - k / 2), y: b.bas, w: k, h: b.son - b.bas, yon: "dikey"});
+      DZ.plan.bosluklar.splice(s.i, 1);
+      DZ.secili = {t: "d", i: DZ.plan.duvarlar.length - 1};
+    }
+  }
+  dzYenile();
+}
+
+function svgNokta(e) {
+  const p = dzSvg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
+  const q = p.matrixTransform(dzSvg.getScreenCTM().inverse());
+  return [Math.max(0, Math.min(DZ.W, q.x)), Math.max(0, Math.min(DZ.H, q.y))];
+}
+
+function yasla(deger, adaylar) {
+  const tol = DZ.k * 1.3;
+  let en = deger, fark = tol;
+  adaylar.forEach(a => { const f = Math.abs(a - deger); if (f < fark) { fark = f; en = a; } });
+  return en;
+}
+
+function duvarEkle(c) {
+  const k = DZ.k, dx = c.x1 - c.x0, dy = c.y1 - c.y0;
+  if (Math.hypot(dx, dy) < k * 1.5) return bildir("Duvar çizmek için fareyi basılı tutup sürükle.");
+  const D = DZ.plan.duvarlar, yatay = Math.abs(dx) >= Math.abs(dy);
+  const kenarX = D.flatMap(d => [d.x, d.x + d.w]), kenarY = D.flatMap(d => [d.y, d.y + d.h]);
+  kaydet();
+  if (yatay) {
+    const a = yasla(Math.min(c.x0, c.x1), kenarX), b = yasla(Math.max(c.x0, c.x1), kenarX);
+    const y = yasla((c.y0 + c.y1) / 2, D.filter(d => d.yon === "yatay").map(d => d.y + d.h / 2));
+    D.push({x: yuvarla(a), y: yuvarla(y - k / 2), w: yuvarla(b - a), h: k, yon: "yatay"});
+  } else {
+    const a = yasla(Math.min(c.y0, c.y1), kenarY), b = yasla(Math.max(c.y0, c.y1), kenarY);
+    const x = yasla((c.x0 + c.x1) / 2, D.filter(d => d.yon === "dikey").map(d => d.x + d.w / 2));
+    D.push({x: yuvarla(x - k / 2), y: yuvarla(a), w: k, h: yuvarla(b - a), yon: "dikey"});
+  }
+  DZ.secili = {t: "d", i: D.length - 1};
+}
+
+function boslukEkle(c, tur) {
+  const k = DZ.k, tol = k, D = DZ.plan.duvarlar;
+  const uzun = Math.hypot(c.x1 - c.x0, c.y1 - c.y0) >= k;
+  const yatayIstek = Math.abs(c.x1 - c.x0) >= Math.abs(c.y1 - c.y0);
+  const icinde = (d, x, y) => x >= d.x - tol && x <= d.x + d.w + tol && y >= d.y - tol && y <= d.y + d.h + tol;
+  const i = D.findIndex(d => d.yon !== "diger" && icinde(d, c.x0, c.y0) && (!uzun || (d.yon === "yatay") === yatayIstek));
+  if (i < 0) return bildir(`${DZ_AD[tur]} eklemek için bir duvarın tam üzerinde başla.`);
+  const d = D[i], yatay = d.yon === "yatay";
+  const bas0 = yatay ? d.x : d.y, son0 = yatay ? d.x + d.w : d.y + d.h;
+  let a, b;
+  if (uzun) {
+    a = yatay ? Math.min(c.x0, c.x1) : Math.min(c.y0, c.y1);
+    b = yatay ? Math.max(c.x0, c.x1) : Math.max(c.y0, c.y1);
+  } else {
+    const L = sonuc && sonuc.olcek ? sonuc.olcek * {kapi: 0.85, pencere: 1.2, aciklik: 1.0}[tur] : k * 5;
+    const m = yatay ? c.x0 : c.y0;
+    a = m - L / 2; b = m + L / 2;
+  }
+  a = yuvarla(Math.max(bas0, a)); b = yuvarla(Math.min(son0, b));
+  if (b - a < k) return bildir(`${DZ_AD[tur]} bu duvara sığmıyor. Daha uzun bir duvar seç.`);
+  kaydet();
+  const parcalar = [];
+  if (a - bas0 >= k / 2) parcalar.push(yatay ? {...d, w: a - d.x} : {...d, h: a - d.y});
+  if (son0 - b >= k / 2) parcalar.push(yatay ? {...d, x: b, w: son0 - b} : {...d, y: b, h: son0 - b});
+  D.splice(i, 1, ...parcalar);
+  const yeni = {yon: d.yon, bas: a, son: b, merkez: yatay ? d.y + d.h / 2 : d.x + d.w / 2, tur, skor: 1};
+  if (tur === "kapi") Object.assign(yeni, {mentese: "bas", acilis: 1});
+  DZ.plan.bosluklar.push(yeni);
+  DZ.secili = {t: "b", i: DZ.plan.bosluklar.length - 1};
+}
+
+dzSvg.addEventListener("pointerdown", e => {
+  if (!DZ.plan || e.button > 0) return;
+  e.preventDefault();
+  const [x, y] = svgNokta(e);
+  dzSvg.setPointerCapture(e.pointerId);
+  if (DZ.arac === "sec") {
+    const hedef = e.target.closest("[data-t]");
+    DZ.secili = hedef ? {t: hedef.dataset.t, i: +hedef.dataset.i} : null;
+    if (DZ.secili && DZ.secili.t === "d") DZ.surukle = {x0: x, y0: y, orj: {...DZ.plan.duvarlar[DZ.secili.i]}, basladi: false};
+    dzYenile();
+    return;
+  }
+  DZ.cizim = {x0: x, y0: y, x1: x, y1: y};
+  dzYenile();
+});
+
+dzSvg.addEventListener("pointermove", e => {
+  if (!DZ.surukle && !DZ.cizim) return;
+  const [x, y] = svgNokta(e);
+  if (DZ.surukle) {
+    const g = DZ.surukle, dx = x - g.x0, dy = y - g.y0;
+    if (!g.basladi) { if (Math.hypot(dx, dy) < DZ.k * 1.2) return; kaydet(); g.basladi = true; }
+    const d = DZ.plan.duvarlar[DZ.secili.i];
+    d.x = yuvarla(g.orj.x + dx); d.y = yuvarla(g.orj.y + dy);
+  } else {
+    DZ.cizim.x1 = x; DZ.cizim.y1 = y;
+  }
+  dzYenile();
+});
+
+const dzBirak = () => {
+  if (DZ.cizim) {
+    const c = DZ.cizim; DZ.cizim = null;
+    if (DZ.arac === "duvar") duvarEkle(c); else boslukEkle(c, DZ.arac);
+  }
+  DZ.surukle = null;
+  dzYenile();
+};
+dzSvg.addEventListener("pointerup", dzBirak);
+dzSvg.addEventListener("pointercancel", () => { DZ.cizim = DZ.surukle = null; dzYenile(); });
+
+sekmeGrubu($("dzArac"), b => { DZ.arac = b.dataset.a; DZ.cizim = null; dzYenile(); });
+$("dzGeri").onclick = () => { if (DZ.gecmis.length) { DZ.plan = DZ.gecmis.pop(); DZ.secili = null; dzYenile(); } };
+$("dzSifirla").onclick = () => { kaydet(); DZ.plan = kopya(DZ.ilk); DZ.secili = null; dzYenile(); };
+
+document.addEventListener("keydown", e => {
+  if (!$("pDuzen").classList.contains("acik") || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); $("dzGeri").click(); }
+  else if ((e.key === "Delete" || e.key === "Backspace") && DZ.secili) { e.preventDefault(); dzIslem("sil"); }
+  else if (e.key === "Escape") { DZ.secili = null; DZ.cizim = null; dzYenile(); }
+});
+
+$("dzUygula").onclick = async () => {
+  $("yukleniyor").classList.add("acik");
+  $("yukleniyorMetin").textContent = "Odalar ve 3D model yeniden kuruluyor…";
+  try {
+    const r = await fetch("/api/duzenle", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({oturum: DZ.oturum, duvarlar: DZ.plan.duvarlar, bosluklar: DZ.plan.bosluklar})});
+    const v = await r.json();
+    if (!r.ok) throw new Error(v.hata || "Bir hata oluştu.");
+    const arac = DZ.arac;
+    sonuc = v; goster(v);
+    DZ.arac = arac; dzYenile();
+    bildir(`Düzeltmeler uygulandı: ${v.odalar.length} oda, toplam ${sayi(v.toplam_alan, 1)} m². 3D model güncellendi.`);
+  } catch (h) { bildir(h.message || "Sunucuya ulaşılamadı. python sunucu.py çalışıyor mu?"); }
+  finally { $("yukleniyor").classList.remove("acik"); }
 };
 
 let bZaman;

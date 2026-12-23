@@ -306,19 +306,22 @@ for (const kp of S.kapilar || []) {
 
 const etiketGrubu = new THREE.Group(); sahne.add(etiketGrubu);
 function etiketYap(metin) {
-  const c = document.createElement("canvas"); c.width = 384; c.height = 96;
+  const olcum = document.createElement("canvas").getContext("2d");
+  olcum.font = "600 36px system-ui, sans-serif";
+  const gen = Math.min(1200, Math.ceil(olcum.measureText(metin).width) + 56);
+  const c = document.createElement("canvas"); c.width = gen; c.height = 96;
   const x = c.getContext("2d");
   x.font = "600 36px system-ui, sans-serif";
-  const gen = Math.min(368, x.measureText(metin).width + 48);
-  x.fillStyle = "rgba(255,255,255,.94)"; x.beginPath(); x.roundRect(192 - gen / 2, 14, gen, 66, 33); x.fill();
-  x.fillStyle = "#1f2421"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(metin, 192, 48);
+  x.fillStyle = "rgba(255,255,255,.94)"; x.beginPath(); x.roundRect(4, 14, gen - 8, 66, 33); x.fill();
+  x.fillStyle = "#1f2421"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(metin, gen / 2, 48);
   const doku = new THREE.CanvasTexture(c); doku.colorSpace = THREE.SRGBColorSpace;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: doku, depthTest: false }));
-  sp.scale.set(boyut * 0.11, boyut * 0.0275, 1); sp.renderOrder = 10;
+  const yuk = boyut * 0.0275;
+  sp.scale.set(yuk * gen / 96, yuk, 1); sp.renderOrder = 10;
   return sp;
 }
 for (const z of S.zeminler) if (z.alan) {
-  const e = etiketYap(z.alan.toFixed(1).replace(".", ",") + " m²");
+  const e = etiketYap((z.ad ? z.ad + " · " : "") + z.alan.toFixed(1).replace(".", ",") + " m²");
   e.position.set(z.merkez[0], (S.yukseklik || 2.7) + 0.8, z.merkez[1]);
   etiketGrubu.add(e);
 }
@@ -463,8 +466,9 @@ function yuru(dt) {
   const dx = (-Math.sin(yaw) * ileri + Math.cos(yaw) * yan) * hiz;
   const dz = (-Math.cos(yaw) * ileri - Math.sin(yaw) * yan) * hiz;
   const p = kamera.position;
-  if (!carpiyor(p.x + dx, p.z)) p.x += dx;
-  if (!carpiyor(p.x, p.z + dz)) p.z += dz;
+  const sikisti = carpiyor(p.x, p.z);
+  if (sikisti || !carpiyor(p.x + dx, p.z)) p.x += dx;
+  if (sikisti || !carpiyor(p.x, p.z + dz)) p.z += dz;
 }
 
 $("yukseklik").oninput = e => { kaydirici = e.target.value / 100; $("y-deger").textContent = e.target.value + "%"; };

@@ -108,6 +108,53 @@ def sarkan_parcalari_ele(kutular, bosluklar, kalinlik, boyut):
     return kalan
 
 
+def disari_tasanlari_ele(kutular, bosluklar, kalinlik, boyut):
+    h, w = boyut
+    k = kalinlik
+    tuval = np.zeros((h + 2, w + 2), np.uint8)
+    for o in kutular:
+        cv2.rectangle(tuval, (o["x"] + 1, o["y"] + 1), (o["x"] + o["w"], o["y"] + o["h"]), 255, -1)
+    for b in bosluklar:
+        c = int(b["merkez"]) + 1
+        if b["yon"] == "yatay":
+            cv2.rectangle(tuval, (b["bas"] + 1, c - k // 2), (b["son"] + 1, c + k // 2), 255, -1)
+        else:
+            cv2.rectangle(tuval, (c - k // 2, b["bas"] + 1), (c + k // 2, b["son"] + 1), 255, -1)
+    bos = cv2.bitwise_not(tuval)
+    sayi, etiket, istat, _ = cv2.connectedComponentsWithStats(bos, connectivity=4)
+    dis = etiket[0, 0]
+    ic = np.zeros_like(tuval)
+    for i in range(1, sayi):
+        if i != dis and istat[i, cv2.CC_STAT_AREA] >= (4 * k) ** 2:
+            ic[etiket == i] = 1
+    x1 = min(o["x"] for o in kutular); y1 = min(o["y"] for o in kutular)
+    x2 = max(o["x"] + o["w"] for o in kutular); y2 = max(o["y"] + o["h"] for o in kutular)
+    if ic.sum() < 0.5 * (x2 - x1) * (y2 - y1):
+        return kutular
+
+    def ic_var(x, y):
+        return 0 <= x < w + 2 and 0 <= y < h + 2 and ic[y, x] > 0
+
+    kalan = []
+    for o in kutular:
+        yatay = o["w"] >= o["h"]
+        uzunluk = max(o["w"], o["h"])
+        if uzunluk > k * 6 or uzunluk < k * 1.6:
+            kalan.append(o)
+            continue
+        taraflar = 0
+        for f in (0.2, 0.5, 0.8):
+            if yatay:
+                x = int(o["x"] + o["w"] * f) + 1
+                taraflar += ic_var(x, o["y"] - k) + ic_var(x, o["y"] + o["h"] + k + 1)
+            else:
+                y = int(o["y"] + o["h"] * f) + 1
+                taraflar += ic_var(o["x"] - k, y) + ic_var(o["x"] + o["w"] + k + 1, y)
+        if taraflar:
+            kalan.append(o)
+    return kalan
+
+
 def bosluklari_bul(kutular, yon, kalinlik, maks_bosluk):
     adaylar = [k for k in kutular if k["yon"] in (yon, "diger")]
     if yon == "yatay":
