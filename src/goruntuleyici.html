@@ -414,7 +414,7 @@ yorunge.maxPolarAngle = Math.PI / 2 - 0.05;
 
 const HEDEF = MERKEZ.clone();
 function kadrajKonumu() {
-  const yaricap = Math.hypot(GEN, DER) / 2;
+  const yaricap = Math.max(Math.hypot(GEN, DER) / 2, (S.yukseklik || 2.7) * 1.5);
   const aci = THREE.MathUtils.degToRad(kamera.fov / 2);
   const uzak = yaricap / Math.sin(Math.min(aci, Math.atan(Math.tan(aci) * kamera.aspect))) * 1.05;
   return HEDEF.clone().addScaledVector(new THREE.Vector3(-0.45, 0.8, 0.75).normalize(), uzak);

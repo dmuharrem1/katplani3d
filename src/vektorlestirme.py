@@ -200,13 +200,17 @@ def ince_cizgiler(gri, maske):
     return cv2.dilate(ince, np.ones((9, 9), np.uint8))
 
 
-def yay_orani(ince, merkez_nokta, yaricap, aci_bas, aci_son):
+ESNEK_KAPI = False
+
+
+def yay_orani(ince, merkez_nokta, yaricap, aci_bas, aci_son, yaricap_y=None):
     h, w = ince.shape
+    ry = yaricap if yaricap_y is None else yaricap_y
     acilar = np.linspace(np.radians(aci_bas), np.radians(aci_son), 40)
     isabet = 0
     for a in acilar:
         x = int(merkez_nokta[0] + yaricap * np.cos(a))
-        y = int(merkez_nokta[1] + yaricap * np.sin(a))
+        y = int(merkez_nokta[1] + ry * np.sin(a))
         if 0 <= x < w and 0 <= y < h and ince[y, x] > 0:
             isabet += 1
     return isabet / len(acilar)
@@ -230,8 +234,17 @@ def mentese_yayi(yon, uc_adi, uc, c, taraf, t):
 
 def uctan_yay_skoru(yon, uc_adi, uc, c, taraf, t, L, ince):
     nokta, (a1, a2) = mentese_yayi(yon, uc_adi, uc, c, taraf, t)
-    return max(yay_orani(ince, nokta, r, a1 + 10, a2 - 10)
+    skor = max(yay_orani(ince, nokta, r, a1 + 10, a2 - 10)
                for r in np.linspace(L * 0.8, L * 1.1, 7))
+    if ESNEK_KAPI and skor < 0.9:
+        elips = 0.0
+        for dik in np.linspace(L * 0.8, L * 1.9, 12):
+            for boy in (L * 0.85, L, L * 1.15):
+                rx, ry = (boy, dik) if yon == "yatay" else (dik, boy)
+                elips = max(elips, yay_orani(ince, nokta, rx, a1 + 10, a2 - 10, ry))
+        if elips >= 0.97:
+            skor = elips
+    return skor
 
 
 def kapi_skoru(yon, bas, son, c, ince, t):

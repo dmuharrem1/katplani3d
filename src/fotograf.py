@@ -80,6 +80,17 @@ def fotograf_mi(goruntu, koseler):
     return ic.size > 0 and (ic >= 0.75 * np.percentile(ic, 95)).mean() > 0.65
 
 
+def isik_dengesiz_mi(goruntu):
+    kucuk, _ = _kucult(goruntu, 600)
+    gri = cv2.cvtColor(kucuk, cv2.COLOR_BGR2GRAY)
+    arka = cv2.morphologyEx(gri, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (31, 31)))
+    arka = cv2.GaussianBlur(arka, (0, 0), 15)
+    ortanca = float(np.median(gri))
+    if ortanca >= 240 and arka.std() < 6:
+        return False
+    return arka.std() > 8 or ortanca < 225
+
+
 def perspektif_duzelt(goruntu, koseler, kirp=0.006):
     tl, tr, br, bl = koseler
     en = int(max(np.linalg.norm(tr - tl), np.linalg.norm(br - bl)))
@@ -113,7 +124,9 @@ def fotografi_duzelt(goruntu, mod="oto", en_fazla=2600):
         return goruntu, sonuc
     koseler = kagit_bul(goruntu)
     if mod == "oto" and not fotograf_mi(goruntu, koseler):
-        return goruntu, sonuc
+        if not isik_dengesiz_mi(goruntu):
+            return goruntu, sonuc
+        koseler = None
 
     isaretli = goruntu.copy()
     if koseler is not None:

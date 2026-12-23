@@ -9,6 +9,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from duvar_tespiti import on_isleme, duvar_kalinligi_tahmin, duvar_maskesi
+import vektorlestirme
 from vektorlestirme import (egiklik_duzelt, duvarlari_ayir, kutulara_cevir, duvar_olmayanlari_ele,
                             bosluklari_bul, ince_cizgiler, ana_yapiyi_sec, sarkan_parcalari_ele, disari_tasanlari_ele, bosluk_siniflandir, ciz as vektor_ciz)
 from oda_tespiti import odalari_bul, ciz as oda_ciz
@@ -77,6 +78,7 @@ def analiz_et(goruntu, olcek=None, ad="plan", yukseklikler=None, foto="oto"):
     adaylar = (bosluklari_bul(kutular, "yatay", kalinlik, maks_bosluk)
                + bosluklari_bul(kutular, "dikey", kalinlik, maks_bosluk))
     ince = ince_cizgiler(gri, maske)
+    vektorlestirme.ESNEK_KAPI = bool(s["foto"]["uygulandi"])
     bosluklar = []
     for b in adaylar:
         bosluklar += bosluk_siniflandir(b, ince, kalinlik, maske)

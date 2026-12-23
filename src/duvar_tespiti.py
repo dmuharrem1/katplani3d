@@ -41,6 +41,9 @@ def duvar_kalinligi_tahmin(ikili):
     degerler = mesafe[sirt]
     if degerler.size == 0:
         degerler = mesafe[mesafe > 0]
+        if degerler.size == 0:
+            raise ValueError("Bu görüntüde duvar olabilecek uzun, koyu çizgi bulunamadı. "
+                             "Duvarları koyu ve belirgin çizilmiş bir kat planı yükleyin.")
         return max(3, int(round(np.percentile(degerler, 98) * 2)))
     return max(3, int(round(np.median(degerler) * 2)))
 
