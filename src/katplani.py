@@ -146,7 +146,7 @@ def _temiz_bosluk(b):
     return yeni
 
 
-def yeniden_olustur(s, duvarlar, bosluklar, yukseklikler=None):
+def yeniden_olustur(s, duvarlar, bosluklar, yukseklikler=None, turler=None):
     t0 = time.perf_counter()
     goruntu = s["orijinal"]
     h, w = goruntu.shape[:2]
@@ -165,6 +165,15 @@ def yeniden_olustur(s, duvarlar, bosluklar, yukseklikler=None):
         for e in eski_adlar:
             if cv2.pointPolygonTest(cokgen, tuple(map(float, e["merkez"])), False) >= 0:
                 o["ad"], o["tur"] = e["ad"], e.get("tur")
+                break
+    for secim in turler or []:
+        try:
+            nokta, tur = (float(secim["merkez"][0]), float(secim["merkez"][1])), str(secim["tur"])
+        except (KeyError, TypeError, ValueError, IndexError):
+            continue
+        for o in odalar:
+            if cv2.pointPolygonTest(np.array(o["cokgen"], np.int32), nokta, False) >= 0:
+                o["tur"], o["tur_elle"] = tur, True
                 break
 
     s = dict(s)

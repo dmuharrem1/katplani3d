@@ -6,6 +6,8 @@ import webbrowser
 import cv2
 import numpy as np
 
+from mobilya import mobilya_yerlestir
+
 DUVAR_YUKSEKLIGI = 2.7
 KAPI_YUKSEKLIGI = 2.1
 DENIZLIK = 0.9
@@ -99,6 +101,12 @@ def sahne_olustur(plan, olcek, duvar_y=DUVAR_YUKSEKLIGI, kapi_y=KAPI_YUKSEKLIGI,
             "merkez": [round(m(o["merkez"][0] - x0), 3), round(m(o["merkez"][1] - y0), 3)],
         })
 
+    parcalar, mobilya_adet, oda_turleri = mobilya_yerlestir(plan, olcek)
+    mobilyalar = []
+    for p in parcalar:
+        p = dict(p, x=round(p["x"] - m(x0), 3), z=round(p["z"] - m(y0), 3))
+        mobilyalar.append(p)
+
     taban = [[[round(m(px - x0), 3), round(m(py - y0), 3)] for px, py in cokgen]
              for cokgen in taban_cokgenleri(plan)]
 
@@ -112,9 +120,12 @@ def sahne_olustur(plan, olcek, duvar_y=DUVAR_YUKSEKLIGI, kapi_y=KAPI_YUKSEKLIGI,
         "zeminler": zeminler,
         "taban": taban,
         "kapilar": kapilar,
+        "mobilyalar": mobilyalar,
+        "oda_turleri": {str(n): t for n, t in oda_turleri.items()},
         "yukseklik": duvar_y,
         "ozet": {"oda": len(zeminler), "kapi": sayac["kapi"], "pencere": sayac["pencere"],
-                 "toplam_alan": round(sum(z["alan"] or 0 for z in zeminler), 1)},
+                 "toplam_alan": round(sum(z["alan"] or 0 for z in zeminler), 1),
+                 "mobilya": mobilya_adet},
     }
 
 
@@ -122,9 +133,11 @@ def obj_yaz(sahne, yol):
     satirlar = ["# katplani3d modeli", "o ev"]
     n = 0
     yuzler = [(1, 2, 3, 4), (5, 8, 7, 6), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 8, 4), (5, 1, 4, 8)]
-    for kt in sahne["kutular"]:
-        if kt["tur"] == "cam":
+    for kt in sahne["kutular"] + sahne.get("mobilyalar", []):
+        if kt.get("tur") == "cam":
             continue
+        if kt.get("tip") == "silindir":
+            kt = dict(kt, x=kt["x"] - kt["r"], z=kt["z"] - kt["r"], w=2 * kt["r"], d=2 * kt["r"])
         x1, x2 = kt["x"], kt["x"] + kt["w"]
         z1, z2 = kt["z"], kt["z"] + kt["d"]
         y1, y2 = kt["alt"], kt["ust"]

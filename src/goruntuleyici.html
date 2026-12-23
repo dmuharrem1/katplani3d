@@ -56,6 +56,7 @@
   <label for="yukseklik">Duvar yüksekliği <span id="y-deger">100%</span></label>
   <input id="yukseklik" type="range" min="5" max="100" value="100">
   <label class="kutu"><input id="etiketler" type="checkbox" checked> Oda alanlarını göster</label>
+  <label class="kutu" id="mobilyaSatir"><input id="mobilya" type="checkbox" checked> Mobilyaları göster</label>
   <label class="kutu"><input id="ao" type="checkbox" checked> Yumuşak köşe gölgeleri</label>
   <div id="malzeme" style="font-size:11.5px;color:var(--soft);margin-top:8px;line-height:1.4">Malzemeler: çizilmiş dokular</div>
 </div>
@@ -185,8 +186,46 @@ Object.assign(gunes.shadow.camera, { left: -g, right: g, top: g, bottom: -g, nea
 gunes.target.position.copy(MERKEZ);
 sahne.add(gok, gunes, gunes.target);
 
-let gokKubbe = null;
-const ARKA = { gece: new THREE.Color(0xf2c9a0), gun: new THREE.Color(0xcfe0ee) };
+const GOK = {
+  tepe: new THREE.Color(0x2a66c4), ufuk: new THREE.Color(0xcfe0ef),
+  aksamTepe: new THREE.Color(0x3d5488), aksamUfuk: new THREE.Color(0xf3c08e),
+};
+const gokMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, fog: false,
+  uniforms: { tepe: { value: GOK.tepe.clone() }, ufuk: { value: GOK.ufuk.clone() },
+              gunesYon: { value: new THREE.Vector3(0, 1, 0) }, gunesRenk: { value: new THREE.Color(0xfff1d0) } },
+  vertexShader: `varying vec3 vYon;
+    void main() { vYon = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `uniform vec3 tepe; uniform vec3 ufuk; uniform vec3 gunesYon; uniform vec3 gunesRenk; varying vec3 vYon;
+    void main() {
+      float h = clamp(vYon.y, 0.0, 1.0);
+      vec3 renk = mix(ufuk, tepe, smoothstep(0.0, 0.55, pow(h, 0.7)));
+      float s = max(dot(normalize(vYon), normalize(gunesYon)), 0.0);
+      renk += gunesRenk * (pow(s, 900.0) * 2.0 + pow(s, 24.0) * 0.18);
+      gl_FragColor = vec4(renk, 1.0);
+      #include <colorspace_fragment>
+    }`,
+});
+const gokKubbe = new THREE.Mesh(new THREE.SphereGeometry(UZAK * 0.8, 48, 24), gokMat);
+gokKubbe.position.copy(MERKEZ); gokKubbe.renderOrder = -1;
+sahne.add(gokKubbe);
+const BULUT = tuval(256, (x, n) => {
+  x.clearRect(0, 0, n, n);
+  for (let k = 0; k < 22; k++) {
+    const cx = n * (0.2 + rnd() * 0.6), cy = n * (0.42 + rnd() * 0.2), r = n * (0.08 + rnd() * 0.14);
+    const g = x.createRadialGradient(cx, cy, 0, cx, cy, r);
+    g.addColorStop(0, "rgba(255,255,255,0.55)"); g.addColorStop(1, "rgba(255,255,255,0)");
+    x.fillStyle = g; x.fillRect(cx - r, cy - r, 2 * r, 2 * r);
+  }
+});
+const bulutMat = new THREE.SpriteMaterial({ map: BULUT, fog: false, depthWrite: false, transparent: true, opacity: 0.9 });
+for (let k = 0; k < 16; k++) {
+  const aci = rnd() * Math.PI * 2, uz = boyut * (9 + rnd() * 7), gen = boyut * (3 + rnd() * 3.5);
+  const b = new THREE.Sprite(bulutMat);
+  b.position.set(MERKEZ.x + Math.cos(aci) * uz, boyut * (1.6 + rnd() * 2.2), MERKEZ.z + Math.sin(aci) * uz);
+  b.scale.set(gen, gen * 0.42, 1); b.renderOrder = -1;
+  sahne.add(b);
+}
 function saatUygula(saat) {
   const ilerleme = (saat - 6) / 14;
   const yukseklik = Math.max(0.04, Math.sin(Math.PI * ilerleme)) * THREE.MathUtils.degToRad(60);
@@ -195,17 +234,22 @@ function saatUygula(saat) {
   gunes.position.copy(MERKEZ).addScaledVector(yon, boyut * 2.5);
   const alcak = 1 - Math.min(1, yukseklik / THREE.MathUtils.degToRad(25));
   gunes.color.setRGB(1, 1 - 0.25 * alcak, 1 - 0.45 * alcak);
-  gunes.intensity = 1.2 + 1.4 * (1 - alcak);
-  gok.intensity = 0.7 + 0.5 * (1 - alcak);
-  if (gokKubbe) gokKubbe.material.uniforms.sunPosition.value.copy(yon);
-  else sahne.background.copy(ARKA.gun).lerp(ARKA.gece, alcak * 0.8);
+  gunes.intensity = 1.7 + 1.6 * (1 - alcak);
+  gok.intensity = 0.45 + 0.35 * (1 - alcak);
+  const ak = alcak * 0.85;
+  gokMat.uniforms.tepe.value.copy(GOK.tepe).lerp(GOK.aksamTepe, ak);
+  gokMat.uniforms.ufuk.value.copy(GOK.ufuk).lerp(GOK.aksamUfuk, ak);
+  gokMat.uniforms.gunesYon.value.copy(yon);
+  sahne.background = gokMat.uniforms.ufuk.value;
+  if (sahne.fog) sahne.fog.color.copy(gokMat.uniforms.ufuk.value);
   const sa = Math.floor(saat), dk = Math.round((saat - sa) * 60);
   $("saat-deger").textContent = `${String(sa).padStart(2, "0")}:${String(dk).padStart(2, "0")}`;
 }
 
-const dis = new THREE.Mesh(new THREE.PlaneGeometry(boyut * 8, boyut * 8), M.dis);
+const dis = new THREE.Mesh(new THREE.PlaneGeometry(boyut * 40, boyut * 40), M.dis);
 dis.rotation.x = -Math.PI / 2; dis.position.set(MERKEZ.x, -0.02, MERKEZ.z); dis.receiveShadow = true;
-M.dis.map.repeat.set(boyut * 8 / 4, boyut * 8 / 4);
+M.dis.map.repeat.set(boyut * 40 / 4, boyut * 40 / 4);
+sahne.fog = new THREE.Fog(0xcfe0ef, boyut * 2.8, boyut * 11);
 sahne.add(dis);
 
 function cokgenZemin(noktalar, malzeme, y) {
@@ -251,6 +295,26 @@ for (const k of S.kutular) {
     engeller.push(k);
   } else if (k.alt < 1.0) engeller.push(k);
 }
+
+const mobilyaGrubu = new THREE.Group(); sahne.add(mobilyaGrubu);
+const mobilyaEngel = [];
+const silindirGeo = new THREE.CylinderGeometry(1, 1, 1, 28);
+const mobilyaMat = {};
+const mobMalzeme = renk => mobilyaMat[renk] ||= new THREE.MeshStandardMaterial({
+  color: renk, roughness: renk === "#b9bfc4" ? 0.35 : 0.78, metalness: renk === "#b9bfc4" ? 0.7 : 0 });
+for (const p of S.mobilyalar || []) {
+  const h = Math.max(0.004, p.ust - p.alt);
+  const m = new THREE.Mesh(p.tip === "silindir" ? silindirGeo : kutuGeo, mobMalzeme(p.renk));
+  if (p.tip === "silindir") { m.scale.set(p.r, h, p.r); m.position.set(p.x, p.alt + h / 2, p.z); }
+  else { m.scale.set(p.w, h, p.d); m.position.set(p.x + p.w / 2, p.alt + h / 2, p.z + p.d / 2); }
+  m.castShadow = h > 0.03; m.receiveShadow = true;
+  mobilyaGrubu.add(m);
+  if (p.alt < 0.5 && p.ust > 0.3)
+    mobilyaEngel.push(p.tip === "silindir" ? { x: p.x - p.r, z: p.z - p.r, w: 2 * p.r, d: 2 * p.r } : p);
+}
+mobilyaGrubu.scale.y = azHareket ? 1 : 0.001;
+if (!(S.mobilyalar || []).length) document.getElementById("mobilyaSatir").style.display = "none";
+document.getElementById("mobilya").addEventListener("change", e => { mobilyaGrubu.visible = e.target.checked; });
 
 const kenarMat = new THREE.LineBasicMaterial({ color: 0x8a847a, transparent: true, opacity: 0.22 });
 const kenarGeo = new THREE.EdgesGeometry(kutuGeo);
@@ -339,6 +403,8 @@ function yukseklikleriUygula(simdi) {
     const alt = y.alt * f, ust = y.ust * f;
     y.nesne.scale.y = Math.max(0.001, ust - alt); y.nesne.position.y = (alt + ust) / 2;
   }
+  mobilyaGrubu.scale.y = Math.max(0.001, yumusat(Math.max(0, Math.min(1, (t - 1.1) / 0.6))));
+  if (t < 1.7) hepsiTamam = false;
   if (hepsiTamam) animBitti = true;
 }
 
@@ -346,11 +412,12 @@ const yorunge = new OrbitControls(kamera, renderer.domElement);
 yorunge.target.copy(MERKEZ); yorunge.enableDamping = true;
 yorunge.maxPolarAngle = Math.PI / 2 - 0.05;
 
+const HEDEF = MERKEZ.clone();
 function kadrajKonumu() {
   const yaricap = Math.hypot(GEN, DER) / 2;
   const aci = THREE.MathUtils.degToRad(kamera.fov / 2);
   const uzak = yaricap / Math.sin(Math.min(aci, Math.atan(Math.tan(aci) * kamera.aspect))) * 1.05;
-  return MERKEZ.clone().addScaledVector(new THREE.Vector3(-0.45, 0.8, 0.75).normalize(), uzak);
+  return HEDEF.clone().addScaledVector(new THREE.Vector3(-0.45, 0.8, 0.75).normalize(), uzak);
 }
 
 let gecis = null;
@@ -373,7 +440,7 @@ if (azHareket) { kamera.position.copy(kadraj); }
 else {
   kamera.position.copy(MERKEZ).add(new THREE.Vector3(boyut * 1.2, boyut * 1.6, boyut * 1.6));
   yorunge.enabled = false;
-  kameraGec(kadraj, MERKEZ.clone(), 2600, () => { if (mod !== "yuru") yorunge.enabled = true; });
+  kameraGec(kadraj, HEDEF.clone(), 2600, () => { if (mod !== "yuru") yorunge.enabled = true; });
 }
 kamera.lookAt(MERKEZ);
 
@@ -395,7 +462,7 @@ function modSec(m) {
     ipucu.textContent = "Üstten görünüm · Sürükle: döndür · Tekerlek: yakınlaş";
   } else if (m === "yorunge") {
     yorunge.enabled = false;
-    kameraGec(kadrajKonumu(), MERKEZ.clone(), 1200, () => { if (mod === "yorunge") yorunge.enabled = true; });
+    kameraGec(kadrajKonumu(), HEDEF.clone(), 1200, () => { if (mod === "yorunge") yorunge.enabled = true; });
     ipucu.textContent = "Sürükle: döndür · Tekerlek: yakınlaş · Sağ tık: kaydır";
   } else if (m === "yuru") {
     gecis = null;
@@ -453,7 +520,7 @@ addEventListener("pointermove", e => {
 });
 const YARICAP = 0.22;
 function carpiyor(x, z) {
-  for (const k of engeller)
+  for (const k of mobilyaGrubu.visible ? engeller.concat(mobilyaEngel) : engeller)
     if (x > k.x - YARICAP && x < k.x + k.w + YARICAP && z > k.z - YARICAP && z < k.z + k.d + YARICAP) return true;
   return false;
 }
@@ -486,15 +553,6 @@ let birlestirici = null, aoGecisi = null;
       for (const m of Object.values(M)) m.envMapIntensity = 0.3;
     }
   } catch (e) { console.warn("Ortam ışığı yüklenemedi", e); }
-  try {
-    const { Sky } = await import("three/addons/objects/Sky.js");
-    gokKubbe = new Sky(); gokKubbe.scale.setScalar(UZAK * 0.9);
-    const u = gokKubbe.material.uniforms;
-    u.turbidity.value = 4; u.rayleigh.value = 1.2; u.mieCoefficient.value = 0.004; u.mieDirectionalG.value = 0.8;
-    gokKubbe.position.copy(MERKEZ);
-    sahne.add(gokKubbe);
-    saatUygula(Number($("saat").value));
-  } catch (e) { console.warn("Gökyüzü yüklenemedi", e); }
   try {
     const { EffectComposer } = await import("three/addons/postprocessing/EffectComposer.js");
     const { RenderPass } = await import("three/addons/postprocessing/RenderPass.js");

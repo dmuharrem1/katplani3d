@@ -171,6 +171,8 @@ nav .baglar a:hover{color:#fff}
 .asama .tk span{font-size:12px;background:#f1f0ea;border-radius:6px;padding:2px 8px;color:#3d4743}
 .odalar{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
 .odalar .res img{width:100%;border-radius:12px;display:block}
+#odaTablo td:nth-child(2) b,#odaTablo td:nth-child(3){white-space:nowrap}
+.tursec{border:1px solid var(--cizgi);border-radius:8px;padding:6px 8px;min-height:36px;font:inherit;font-size:13.5px;background:var(--yuzey);cursor:pointer}
 table{width:100%;border-collapse:collapse;font-size:14.5px;font-variant-numeric:tabular-nums}
 th{text-align:left;color:var(--soluk);font-weight:500;font-size:13px;padding:8px 10px;border-bottom:1px solid var(--cizgi)}
 td{padding:10px;border-bottom:1px solid #f0efe9;vertical-align:middle}
@@ -447,6 +449,7 @@ async function analizEt() {
     const r = await fetch("/api/analiz?" + q, {method: "POST", body: dosya, headers: {"X-Dosya-Adi": encodeURIComponent(dosyaAdi)}});
     const v = await r.json();
     if (!r.ok) throw new Error(v.hata || "Bir hata oluştu.");
+    DZ.turSecim = [];
     sonuc = v; goster(v);
   } catch (h) { bildir(h.message || "Sunucuya ulaşılamadı. python sunucu.py çalışıyor mu?"); }
   finally { clearInterval(zam); $("yukleniyor").classList.remove("acik"); $("dosya").value = ""; }
@@ -507,12 +510,23 @@ function goster(v) {
   const odalar = [...v.odalar].sort((a, b) => b.alan_px - a.alan_px);
   const enBuyuk = odalar.length ? odalar[0].alan_px : 1;
   const renk = r => /^#[0-9a-f]{6}$/i.test(r || "") ? r : "#ccc";
-  $("odaTablo").innerHTML = odalar.length ? `<table><thead><tr><th>Oda</th><th>Alan</th><th>En × Boy</th></tr></thead><tbody>` +
+  const doseme = v.goruntuleyici && odalar.some(o => o.yerlesim);
+  const secenek = o => `<select class="tursec" data-no="${esc(o.no)}" aria-label="${esc(o.ad || "Oda " + o.no)} döşeme türü">` +
+    Object.entries(DOSEME).map(([k, a]) => `<option value="${k}"${k === o.yerlesim ? " selected" : ""}>${a}</option>`).join("") + `</select>`;
+  $("odaTablo").innerHTML = odalar.length ? `<table><thead><tr><th>Oda</th><th>Alan</th><th>En × Boy</th>${doseme ? "<th>Döşeme</th>" : ""}</tr></thead><tbody>` +
     odalar.map(o => `<tr><td><span class="rk" style="background:${renk(o.renk)}"></span>${o.ad ? esc(o.ad) : "Oda " + esc(o.no)}${o.tur ? `<div style="color:var(--soluk);font-size:12.5px;padding-left:21px">${esc(TUR_ADI[o.tur] || "")}</div>` : ""}</td>
       <td><b>${v.olcek ? sayi(o.alan_m2, 1) + " m²" : esc(o.alan_px) + " px"}</b><div class="cubuk"><i style="width:${(o.alan_px / enBuyuk * 100).toFixed(1)}%;background:${renk(o.renk)}"></i></div></td>
-      <td>${v.olcek ? sayi(o.en_m, 2) + " × " + sayi(o.boy_m, 2) + " m" : "–"}</td></tr>`).join("") +
-    `</tbody>${v.olcek ? `<tfoot><tr><td>Toplam</td><td>${sayi(v.toplam_alan, 1)} m²</td><td></td></tr></tfoot>` : ""}</table>`
+      <td>${v.olcek ? sayi(o.en_m, 2) + " × " + sayi(o.boy_m, 2) + " m" : "–"}</td>${doseme ? `<td>${secenek(o)}</td>` : ""}</tr>`).join("") +
+    `</tbody>${v.olcek ? `<tfoot><tr><td>Toplam</td><td>${sayi(v.toplam_alan, 1)} m²</td><td></td>${doseme ? "<td></td>" : ""}</tr></tfoot>` : ""}</table>` +
+    (doseme ? `<p style="color:var(--soluk);font-size:13px;margin:14px 0 0">Döşeme türünü değiştirirsen o odanın mobilyaları 3D modelde yeniden yerleştirilir.</p>` : "")
     : `<p style="color:var(--soluk);margin:0">Kapalı oda bulunamadı.</p>`;
+  $("odaTablo").querySelectorAll(".tursec").forEach(el => el.onchange = () => {
+    const oda = v.odalar.find(o => String(o.no) === el.dataset.no);
+    if (!oda || !oda.merkez) return;
+    DZ.turSecim = DZ.turSecim.filter(t => !odaIcinde(oda, t.merkez));
+    DZ.turSecim.push({merkez: oda.merkez, tur: el.value});
+    yenidenKur(DZ.ilk, `${oda.ad || "Oda " + oda.no}: ${DOSEME[el.value]} olarak yeniden döşendi.`);
+  });
   if (!v.ocr_var) $("odaTablo").insertAdjacentHTML("beforeend",
     `<p style="color:var(--soluk);font-size:13px;margin:14px 0 0">Oda adlarını ve ölçü yazılarını okumak için Tesseract OCR kurulmalı (README'ye bakın).</p>`);
 
@@ -610,7 +624,9 @@ $("olcumUygula").onclick = () => {
   analizEt();
 };
 
-const DZ = {plan: null, ilk: null, gecmis: [], arac: "sec", secili: null, k: 10, W: 0, H: 0, oturum: null, surukle: null, cizim: null};
+const DOSEME = {salon: "Salon", yatak: "Yatak odası", mutfak: "Mutfak", banyo: "Banyo", wc: "WC", calisma: "Çalışma odası", bos: "Boş bırak"};
+const odaIcinde = (oda, m) => Math.hypot(oda.merkez[0] - m[0], oda.merkez[1] - m[1]) < 1;
+const DZ = {turSecim: [], plan: null, ilk: null, gecmis: [], arac: "sec", secili: null, k: 10, W: 0, H: 0, oturum: null, surukle: null, cizim: null};
 const DZ_RENK = {yatay: "#dc2828", dikey: "#283cdc", diger: "#6b6b6b", kapi: "#00aa00", pencere: "#ff8c00", aciklik: "#c800c8"};
 const DZ_AD = {kapi: "Kapı", pencere: "Pencere", aciklik: "Açıklık"};
 const DZ_IPUCU = {
@@ -859,21 +875,22 @@ document.addEventListener("keydown", e => {
   else if (e.key === "Escape") { DZ.secili = null; DZ.cizim = null; dzYenile(); }
 });
 
-$("dzUygula").onclick = async () => {
+async function yenidenKur(plan, mesaj) {
   $("yukleniyor").classList.add("acik");
   $("yukleniyorMetin").textContent = "Odalar ve 3D model yeniden kuruluyor…";
   try {
     const r = await fetch("/api/duzenle", {method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({oturum: DZ.oturum, duvarlar: DZ.plan.duvarlar, bosluklar: DZ.plan.bosluklar})});
+      body: JSON.stringify({oturum: DZ.oturum, duvarlar: plan.duvarlar, bosluklar: plan.bosluklar, turler: DZ.turSecim})});
     const v = await r.json();
     if (!r.ok) throw new Error(v.hata || "Bir hata oluştu.");
     const arac = DZ.arac;
     sonuc = v; goster(v);
     DZ.arac = arac; dzYenile();
-    bildir(`Düzeltmeler uygulandı: ${v.odalar.length} oda, toplam ${sayi(v.toplam_alan, 1)} m². 3D model güncellendi.`);
+    bildir(mesaj || `Düzeltmeler uygulandı: ${v.odalar.length} oda, toplam ${sayi(v.toplam_alan, 1)} m². 3D model güncellendi.`);
   } catch (h) { bildir(h.message || "Sunucuya ulaşılamadı. python sunucu.py çalışıyor mu?"); }
   finally { $("yukleniyor").classList.remove("acik"); }
-};
+}
+$("dzUygula").onclick = () => yenidenKur(DZ.plan);
 
 let bZaman;
 function bildir(m) { const b = $("bildirim"); b.textContent = m; b.classList.add("acik"); clearTimeout(bZaman); bZaman = setTimeout(() => b.classList.remove("acik"), 4200); }

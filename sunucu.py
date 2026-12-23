@@ -123,12 +123,16 @@ def duzenleme_yaniti(veri):
         duvarlar, bosluklar = list(veri["duvarlar"]), list(veri["bosluklar"])
     except (KeyError, TypeError):
         raise ValueError("Düzenleme verisi eksik.")
-    s = yeniden_olustur(oturum["s"], duvarlar, bosluklar, oturum["yukseklikler"])
+    turler = veri.get("turler") if isinstance(veri.get("turler"), list) else []
+    s = yeniden_olustur(oturum["s"], duvarlar, bosluklar, oturum["yukseklikler"], turler)
     return yanit_olustur(s, s["plan"]["kaynak"], veri["oturum"], duzeltildi=True)
 
 
 def yanit_olustur(s, ad, oturum, duzeltildi=False):
-    odalar = [{k: o.get(k) for k in ("no", "alan_m2", "alan_px", "en_m", "boy_m", "renk", "ad", "tur")} for o in s["odalar"]]
+    odalar = [{k: o.get(k) for k in ("no", "alan_m2", "alan_px", "en_m", "boy_m", "renk", "ad", "tur", "merkez")} for o in s["odalar"]]
+    yerlesim = (s["sahne"] or {}).get("oda_turleri", {})
+    for o in odalar:
+        o["yerlesim"] = yerlesim.get(str(o["no"]))
     return {
         "ad": ad,
         "oturum": oturum,
